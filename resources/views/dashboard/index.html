@@ -1,0 +1,54 @@
+{% extends "layouts.app" %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 border-b border-zinc-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">{{ user.name }} · {{ role_label }}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        {% if user.role == "member" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("products::index") }}">Belanja di Katalog</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("orders::index") }}">Pesanan Saya</a>
+        {% elif user.role == "kasir" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("pos_orders::index") }}">Buka Kasir POS</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("returns::index") }}">Catat Retur</a>
+        {% elif user.role == "gudang" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("gudang::index") }}">Kelola Gudang</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("stock_history::index") }}">Riwayat Stok</a>
+        {% elif user.role == "penata_barang" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("etalase::index") }}">Kelola Etalase</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("stock_history::index") }}">Riwayat Stok</a>
+        {% elif user.role == "editor" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("admin_products::index") }}">Kelola Produk</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("admin_products::create") }}">Tambah Produk</a>
+        {% elif user.role == "kurir" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("orders::index") }}">Daftar Pengiriman</a>
+        {% elif user.role == "manajer" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("manager_report::index") }}">Buka Laporan</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("manager_report::stock") }}">Laporan Stok</a>
+        {% elif user.role == "admin" %}
+            <a class="btn btn-primary btn-sm" href="{{ route("admin_products::index") }}">Kelola Produk</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("pos_orders::index") }}">Kasir POS</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("orders::index") }}">Pesanan</a>
+            <a class="btn btn-secondary btn-sm" href="{{ route("manager_report::index") }}">Laporan</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">{{ primary_metric_label }}</p>
+        <p class="mt-2 text-3xl font-semibold text-zinc-900 tabular-nums">{{ primary_metric_value }}</p>
+    </div>
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">{{ secondary_metric_label }}</p>
+        <p class="mt-2 text-3xl font-semibold text-zinc-900 tabular-nums">{{ secondary_metric_value }}</p>
+    </div>
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Akun Aktif</p>
+        <p class="mt-2 truncate text-base font-medium text-zinc-900">{{ user.email }}</p>
+        <p class="mt-1 text-xs text-zinc-500">Peran: {{ role_label }}</p>
+    </div>
+</div>
+{% endblock %}

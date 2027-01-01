@@ -1,0 +1,250 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import field_error, order_status_badge %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <nav class="mb-2 text-xs text-zinc-500">
+            <a href="{{ route("orders::index") }}" class="hover:text-zinc-900">Pesanan</a>
+            <span class="mx-1.5">/</span>
+            <span class="text-zinc-900">{{ order.order_number or ("#" ~ order.id) }}</span>
+        </nav>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">
+            Dibuat {{ order.created_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}
+            {% if order.user %} · Oleh {{ order.user.name }}{% endif %}
+        </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+        {{ order_status_badge(order.status) }}
+        {% if order.order_type == "pos" and (user.role == "admin" or user.role == "kasir") %}
+            <a href="{{ route("pos_receipts::show", order) }}" class="btn btn-secondary btn-sm">Lihat Struk POS</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div class="space-y-6 lg:col-span-2">
+        <section class="panel overflow-hidden">
+            <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5">
+                <h2 class="text-sm font-semibold text-zinc-900">Item Pesanan</h2>
+                <span class="text-xs text-zinc-500 tabular-nums">{{ items|length }} item</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="table-clean">
+                    <thead>
+                        <tr>
+                            <th>Produk</th>
+                            <th class="text-right">Harga</th>
+                            <th class="text-right">Qty</th>
+                            <th class="text-right">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                            <tr>
+                                <td class="font-medium text-zinc-900">{{ item.product_name }}</td>
+                                <td class="text-right tabular-nums whitespace-nowrap">{{ item.price|idr }}</td>
+                                <td class="text-right tabular-nums">{{ item.quantity }}</td>
+                                <td class="text-right font-semibold tabular-nums whitespace-nowrap">{{ item.subtotal|idr }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="flex items-center justify-between border-t border-zinc-200 bg-zinc-50/70 px-5 py-4">
+                <span class="text-sm font-medium text-zinc-600">
+                    Total ({{ "Cash on Delivery" if order.order_type == "online" else "Kasir POS" }})
+                </span>
+                <strong class="text-xl font-semibold text-zinc-900 tabular-nums">{{ order.total|idr }}</strong>
+            </div>
+        </section>
+
+        {% if returns %}
+            <section class="panel overflow-hidden">
+                <div class="border-b border-zinc-200 px-5 py-3.5">
+                    <h2 class="text-sm font-semibold text-zinc-900">Riwayat Retur pada Pesanan Ini</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="table-clean">
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>Produk</th>
+                                <th class="text-right">Qty</th>
+                                <th>Alasan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in returns %}
+                                <tr>
+                                    <td class="whitespace-nowrap text-xs text-zinc-500 tabular-nums">{{ entry.created_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}</td>
+                                    <td class="font-medium text-zinc-900">
+                                        {% if entry.product is defined and entry.product %}
+                                            {{ entry.product.name }}
+                                        {% else %}
+                                            Produk #{{ entry.product_id }}
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-right font-semibold tabular-nums">{{ entry.quantity }}</td>
+                                    <td class="text-xs text-zinc-600">{{ entry.reason }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {% endif %}
+
+        {% if can_receive_return %}
+            <form method="POST" action="{{ route("returns::store") }}" class="panel p-5 space-y-4">
+                {{ csrf_field() }}
+                <input type="hidden" name="order_id" value="{{ order.id }}">
+
+                <div>
+                    <h2 class="text-sm font-semibold text-zinc-900">Catat Penerimaan Barang Retur</h2>
+                    <p class="mt-0.5 text-xs text-zinc-500">Barang retur masuk ke stok gudang untuk inspeksi (tidak otomatis mengurangi kas).</p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="return-product" class="field-label">Produk</label>
+                        <select id="return-product" name="product_id" class="field-select" required>
+                            {% for item in returnable_items %}
+                                <option value="{{ item.product_id }}">{{ item.product_name }} (sisa maks {{ item.remaining_quantity }})</option>
+                            {% endfor %}
+                        </select>
+                        {{ field_error("product_id") }}
+                    </div>
+
+                    <div>
+                        <label for="return-qty" class="field-label">Jumlah Retur</label>
+                        <input id="return-qty" class="field-input tabular-nums" type="number" name="quantity" min="1" required>
+                        {{ field_error("quantity") }}
+                    </div>
+                </div>
+
+                <div>
+                    <label for="return-reason" class="field-label">Alasan Retur</label>
+                    <textarea id="return-reason" class="field-textarea" name="reason" rows="2" maxlength="500" required></textarea>
+                    {{ field_error("reason") }}
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm">Simpan Retur ke Gudang</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <div class="space-y-5">
+        <section class="panel p-5 space-y-4">
+            <h2 class="text-sm font-semibold text-zinc-900">Informasi {{ "Pengiriman" if order.order_type == "online" else "Transaksi" }}</h2>
+
+            {% if order.order_type == "online" %}
+                <div>
+                    <p class="text-xs font-medium text-zinc-500">Alamat</p>
+                    <p class="mt-1 whitespace-pre-line text-sm text-zinc-800">{{ order.address or "—" }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-zinc-500">Telepon</p>
+                    <p class="mt-1 text-sm text-zinc-800 tabular-nums">{{ order.phone or "—" }}</p>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-zinc-500">Kurir</p>
+                    <p class="mt-1 text-sm text-zinc-800">
+                        {% if order.courier is defined and order.courier %}
+                            {{ order.courier.name }}
+                        {% else %}
+                            <span class="text-zinc-400">Belum ditugaskan</span>
+                        {% endif %}
+                    </p>
+                </div>
+                {% if order.shipping_at %}
+                    <div>
+                        <p class="text-xs font-medium text-zinc-500">Dikirim pada</p>
+                        <p class="mt-1 text-xs text-zinc-700 tabular-nums">{{ order.shipping_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}</p>
+                    </div>
+                {% endif %}
+                {% if order.delivered_at %}
+                    <div>
+                        <p class="text-xs font-medium text-zinc-500">Diterima pada</p>
+                        <p class="mt-1 text-xs text-zinc-700 tabular-nums">{{ order.delivered_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}</p>
+                    </div>
+                {% endif %}
+                {% if order.cancelled_at %}
+                    <div class="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                        <p class="font-medium">Dibatalkan pada {{ order.cancelled_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}</p>
+                        {% if order.cancel_reason %}
+                            <p class="mt-1">Alasan: {{ order.cancel_reason }}</p>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% else %}
+                <p class="text-sm text-zinc-600">Transaksi penjualan langsung melalui kasir POS.</p>
+            {% endif %}
+        </section>
+
+        {% if can_assign_courier %}
+            <section class="panel p-5">
+                <h2 class="text-sm font-semibold text-zinc-900">Tugaskan Kurir</h2>
+                {% if couriers %}
+                    <form method="POST" action="{{ route("courier_assignments::store", order) }}" class="mt-3 space-y-3">
+                        {{ csrf_field() }}
+                        <div>
+                            <label for="courier_id" class="field-label">Pilih Kurir</label>
+                            <select id="courier_id" class="field-select" name="courier_id" required>
+                                <option value="" disabled selected>Pilih akun kurir</option>
+                                {% for courier in couriers %}
+                                    <option value="{{ courier.id }}" {% if order.courier_id == courier.id %}selected{% endif %}>{{ courier.name }}</option>
+                                {% endfor %}
+                            </select>
+                            {{ field_error("courier_id") }}
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm w-full">Simpan Penugasan</button>
+                    </form>
+                {% else %}
+                    <p class="mt-2 text-xs text-zinc-500">Belum ada akun kurir terdaftar.</p>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if can_manage_delivery and order.status == "pending" %}
+            <section class="panel p-5">
+                <h2 class="text-sm font-semibold text-zinc-900">Proses Pengiriman</h2>
+                <p class="mt-1 text-xs text-zinc-500">Tandai mulai dikirim saat paket dibawa kurir.</p>
+                <form method="POST" action="{{ route("courier_shipments::store", order) }}" class="mt-3">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn-primary btn-sm w-full">Mulai Pengiriman</button>
+                </form>
+            </section>
+        {% elif can_manage_delivery and order.status == "shipping" %}
+            <section class="panel p-5">
+                <h2 class="text-sm font-semibold text-zinc-900">Konfirmasi Penerimaan</h2>
+                <p class="mt-1 text-xs text-zinc-500">Tandai setelah barang dan pembayaran COD diterima.</p>
+                <form method="POST" action="{{ route("courier_deliveries::store", order) }}" class="mt-3">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn-primary btn-sm w-full">Tandai Telah Diterima</button>
+                </form>
+            </section>
+        {% endif %}
+
+        {% if can_cancel %}
+            <form method="POST" action="{{ route("order_cancellations::store", order) }}" class="panel p-5 space-y-3">
+                {{ csrf_field() }}
+                <div>
+                    <h2 class="text-sm font-semibold text-zinc-900">Batalkan Pesanan</h2>
+                    <p class="mt-1 text-xs text-zinc-500">Hanya tersedia selama pesanan masih berstatus menunggu. Stok etalase akan dikembalikan otomatis.</p>
+                </div>
+                <div>
+                    <label for="cancel-reason" class="field-label">Alasan Pembatalan</label>
+                    <textarea id="cancel-reason" class="field-textarea" name="reason" rows="2" maxlength="500" required></textarea>
+                    {{ field_error("reason") }}
+                </div>
+                <button type="submit" class="btn btn-danger btn-sm w-full">Batalkan Pesanan</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

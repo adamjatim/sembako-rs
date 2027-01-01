@@ -1,0 +1,115 @@
+@import 'tailwindcss';
+
+@source '../js';
+@source '../views';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@theme {
+    --font-sans:
+        'Instrument Sans', ui-sans-serif, system-ui, -apple-system, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+}
+
+@layer base {
+    html {
+        color-scheme: light;
+        background-color: #f6f6f4;
+        color: #18181b;
+    }
+
+    body {
+        min-height: 100vh;
+        background-color: #f6f6f4;
+        color: #18181b;
+        -webkit-font-smoothing: antialiased;
+    }
+}
+
+@layer components {
+    .panel {
+        @apply rounded-lg border border-zinc-200 bg-white;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-transparent px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:pointer-events-none disabled:opacity-45 cursor-pointer whitespace-nowrap;
+    }
+
+    .btn-sm {
+        @apply px-2.5 py-1.5 text-xs;
+    }
+
+    .btn-primary {
+        @apply bg-zinc-900 text-white hover:bg-zinc-800;
+    }
+
+    .btn-secondary {
+        @apply border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50;
+    }
+
+    .btn-ghost {
+        @apply bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900;
+    }
+
+    .btn-danger {
+        @apply border-red-200 bg-white text-red-700 hover:bg-red-50;
+    }
+
+    .btn-danger-solid {
+        @apply bg-red-700 text-white hover:bg-red-800;
+    }
+
+    .field-label {
+        @apply block text-xs font-medium text-zinc-700 mb-1.5;
+    }
+
+    .field-input,
+    .field-select,
+    .field-textarea {
+        @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10;
+    }
+
+    .field-input-sm,
+    .field-select-sm {
+        @apply rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10;
+    }
+
+    .badge {
+        @apply inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+    }
+
+    .badge-neutral {
+        @apply border-zinc-200 bg-zinc-100 text-zinc-700;
+    }
+
+    .badge-success {
+        @apply border-emerald-200 bg-emerald-50 text-emerald-800;
+    }
+
+    .badge-warning {
+        @apply border-amber-200 bg-amber-50 text-amber-800;
+    }
+
+    .badge-danger {
+        @apply border-red-200 bg-red-50 text-red-800;
+    }
+
+    .table-clean {
+        @apply w-full border-collapse text-left text-sm;
+    }
+
+    .table-clean th {
+        @apply border-b border-zinc-200 bg-zinc-50/70 px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-zinc-500 whitespace-nowrap;
+    }
+
+    .table-clean td {
+        @apply border-b border-zinc-100 px-4 py-3 align-top text-zinc-800;
+    }
+
+    .table-clean tbody tr:last-child td {
+        @apply border-b-0;
+    }
+}

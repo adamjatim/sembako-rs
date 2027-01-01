@@ -1,0 +1,91 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import order_status_badge, order_type_badge, pagination %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Pantau status pesanan, pengiriman kurir, dan riwayat transaksi.</p>
+    </div>
+
+    <form method="GET" action="{{ route("orders::index") }}" class="flex flex-wrap items-center gap-2">
+        {% if can_filter_type %}
+            <select name="order_type" class="field-select-sm">
+                <option value="">Semua Jenis</option>
+                <option value="online" {% if filters.order_type == "online" %}selected{% endif %}>Online</option>
+                <option value="pos" {% if filters.order_type == "pos" %}selected{% endif %}>POS</option>
+            </select>
+        {% endif %}
+
+        <select name="status" class="field-select-sm">
+            <option value="">Semua Status</option>
+            <option value="pending" {% if filters.status == "pending" %}selected{% endif %}>Menunggu</option>
+            <option value="shipping" {% if filters.status == "shipping" %}selected{% endif %}>Dikirim</option>
+            <option value="delivered" {% if filters.status == "delivered" %}selected{% endif %}>Diterima</option>
+            <option value="completed" {% if filters.status == "completed" %}selected{% endif %}>Selesai (POS)</option>
+            <option value="cancelled" {% if filters.status == "cancelled" %}selected{% endif %}>Dibatalkan</option>
+        </select>
+
+        <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    </form>
+</div>
+
+<div class="panel overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th>Nomor</th>
+                    <th>Tanggal</th>
+                    <th>Jenis</th>
+                    <th>Pelanggan / Kasir</th>
+                    <th>Kurir</th>
+                    <th>Status</th>
+                    <th class="text-right">Total</th>
+                    <th class="text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders.data %}
+                    <tr>
+                        <td class="font-mono text-xs font-medium text-zinc-900">
+                            {{ order.order_number or ("#" ~ order.id) }}
+                        </td>
+                        <td class="whitespace-nowrap text-xs text-zinc-500 tabular-nums">
+                            {{ order.created_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}
+                        </td>
+                        <td>{{ order_type_badge(order.order_type) }}</td>
+                        <td class="text-sm text-zinc-700">
+                            {% if order.user is defined and order.user %}
+                                {{ order.user.name }}
+                            {% else %}
+                                User #{{ order.user_id }}
+                            {% endif %}
+                        </td>
+                        <td class="text-xs text-zinc-600">
+                            {% if order.order_type == "pos" %}
+                                —
+                            {% elif order.courier is defined and order.courier %}
+                                {{ order.courier.name }}
+                            {% else %}
+                                <span class="text-zinc-400">Belum ditugaskan</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ order_status_badge(order.status) }}</td>
+                        <td class="text-right font-semibold tabular-nums whitespace-nowrap">{{ order.total|idr }}</td>
+                        <td class="text-right">
+                            <a href="{{ route("orders::show", order) }}" class="btn btn-secondary btn-sm">Detail</a>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="8" class="py-10 text-center text-zinc-500">Belum ada pesanan yang sesuai filter.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ pagination(orders) }}
+{% endblock %}

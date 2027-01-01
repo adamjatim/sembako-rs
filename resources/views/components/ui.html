@@ -1,0 +1,99 @@
+{% macro flash_banners() %}
+    {% if session("status") %}
+        <div role="status" class="mb-6 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            <span>{{ session("status") }}</span>
+        </div>
+    {% endif %}
+    {% if session("error") %}
+        <div role="alert" class="mb-6 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <span>{{ session("error") }}</span>
+        </div>
+    {% endif %}
+{% endmacro %}
+
+{% macro field_error(name) %}
+    {% if error(name) %}
+        <p class="mt-1.5 text-xs font-medium text-red-700">{{ error(name) }}</p>
+    {% endif %}
+{% endmacro %}
+
+{% macro order_status_badge(status) %}
+    {% if status == "pending" %}
+        <span class="badge badge-warning">Menunggu</span>
+    {% elif status == "shipping" %}
+        <span class="badge badge-neutral">Dikirim</span>
+    {% elif status == "delivered" %}
+        <span class="badge badge-success">Diterima</span>
+    {% elif status == "completed" %}
+        <span class="badge badge-success">Selesai</span>
+    {% elif status == "cancelled" %}
+        <span class="badge badge-danger">Dibatalkan</span>
+    {% else %}
+        <span class="badge badge-neutral">{{ status }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro order_type_badge(order_type) %}
+    {% if order_type == "pos" %}
+        <span class="badge badge-neutral">POS</span>
+    {% else %}
+        <span class="badge badge-neutral">Online</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro movement_type_badge(kind) %}
+    {% if kind == "in" %}
+        <span class="badge badge-success">Masuk</span>
+    {% elif kind == "move" %}
+        <span class="badge badge-neutral">Pindah</span>
+    {% elif kind == "sale" %}
+        <span class="badge badge-neutral">Terjual</span>
+    {% elif kind == "adjustment" %}
+        <span class="badge badge-warning">Penyesuaian</span>
+    {% elif kind == "cancel" %}
+        <span class="badge badge-warning">Batal</span>
+    {% elif kind == "return" %}
+        <span class="badge badge-danger">Retur</span>
+    {% else %}
+        <span class="badge badge-neutral">{{ kind }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro pagination(paginator) %}
+    {% if paginator.last_page > 1 %}
+        <div class="mt-6 flex flex-col items-center justify-between gap-3 border-t border-zinc-200 pt-4 text-sm text-zinc-600 sm:flex-row">
+            <p class="tabular-nums">
+                Menampilkan {{ paginator.from or 0 }}–{{ paginator.to or 0 }} dari {{ paginator.total }} data
+            </p>
+            <nav class="flex items-center gap-1" aria-label="Pagination">
+                {% for link in paginator.links %}
+                    {% if link.url %}
+                        <a
+                            href="{{ link.url }}"
+                            {% if link.active %}aria-current="page"{% endif %}
+                            class="inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors {{ 'border-zinc-900 bg-zinc-900 text-white' if link.active else 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50' }}"
+                        >
+                            {%- if loop.first -%}
+                                &laquo; Sebelumnya
+                            {%- elif loop.last -%}
+                                Berikutnya &raquo;
+                            {%- else -%}
+                                {{ link.label | safe }}
+                            {%- endif -%}
+                        </a>
+                    {% else %}
+                        <span class="inline-flex h-8 min-w-8 items-center justify-center px-2 text-xs text-zinc-400">
+                            {%- if loop.first -%}
+                                &laquo; Sebelumnya
+                            {%- elif loop.last -%}
+                                Berikutnya &raquo;
+                            {%- else -%}
+                                {{ link.label | safe }}
+                            {%- endif -%}
+                        </span>
+                    {% endif %}
+                {% endfor %}
+            </nav>
+        </div>
+    {% endif %}
+{% endmacro %}

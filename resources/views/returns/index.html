@@ -1,0 +1,67 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import pagination %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between gap-3">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Pencatatan retur barang yang dikembalikan ke gudang. Untuk input retur baru, buka detail pesanan terkait.</p>
+    </div>
+    <a href="{{ route("orders::index") }}" class="btn btn-secondary btn-sm">Lihat Pesanan</a>
+</div>
+
+<div class="panel overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th>Tanggal</th>
+                    <th>Pesanan</th>
+                    <th>Produk</th>
+                    <th class="text-right">Jumlah</th>
+                    <th>Alasan</th>
+                    <th>Petugas</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in returns.data %}
+                    <tr>
+                        <td class="whitespace-nowrap text-xs text-zinc-500 tabular-nums">{{ entry.created_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}</td>
+                        <td class="font-mono text-xs">
+                            {% if entry.order is defined and entry.order %}
+                                <a href="{{ route("orders::show", entry.order) }}" class="text-zinc-900 underline underline-offset-4">
+                                    {{ entry.order.order_number or ("#" ~ entry.order_id) }}
+                                </a>
+                            {% else %}
+                                #{{ entry.order_id }}
+                            {% endif %}
+                        </td>
+                        <td class="font-medium text-zinc-900">
+                            {% if entry.product is defined and entry.product %}
+                                {{ entry.product.name }}
+                            {% else %}
+                                Produk #{{ entry.product_id }}
+                            {% endif %}
+                        </td>
+                        <td class="text-right font-semibold tabular-nums">{{ entry.quantity }}</td>
+                        <td class="text-xs text-zinc-600">{{ entry.reason }}</td>
+                        <td class="text-xs text-zinc-600">
+                            {% if entry.user is defined and entry.user %}
+                                {{ entry.user.name }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-zinc-500">Belum ada retur yang dicatat.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ pagination(returns) }}
+{% endblock %}

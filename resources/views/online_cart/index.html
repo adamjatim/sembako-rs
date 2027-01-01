@@ -1,0 +1,98 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import field_error %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between gap-3">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Harga member dihitung otomatis dari database dan diverifikasi ulang saat checkout.</p>
+    </div>
+    <a href="{{ route("products::index") }}" class="btn btn-secondary btn-sm">Lanjut Belanja</a>
+</div>
+
+{{ field_error("quantity") }}
+{{ field_error("cart") }}
+
+{% if rows %}
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <section class="panel divide-y divide-zinc-100">
+            {% for row in rows %}
+                <div class="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
+                    <div class="min-w-0">
+                        <p class="font-mono text-xs text-zinc-500">{{ row.sku }}</p>
+                        <h2 class="text-base font-medium text-zinc-900">{{ row.name }}</h2>
+                        <div class="mt-1 flex items-center gap-2 text-xs text-zinc-500 tabular-nums">
+                            <span>{{ row.price|idr }} / unit</span>
+                            {% if row.price < row.normal_price %}
+                                <span class="line-through text-zinc-400">{{ row.normal_price|idr }}</span>
+                            {% endif %}
+                            <span>· Stok {{ row.stock_etalase }}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <strong class="text-sm font-semibold text-zinc-900 tabular-nums whitespace-nowrap">{{ row.subtotal|idr }}</strong>
+
+                        <form method="POST" action="{{ route("online_cart::update") }}" class="flex items-center gap-1.5">
+                            {{ csrf_field() }}
+                            <input type="hidden" name="_method" value="PATCH">
+                            <input type="hidden" name="product_id" value="{{ row.product_id }}">
+                            <label class="sr-only" for="online-qty-{{ row.product_id }}">Jumlah {{ row.name }}</label>
+                            <input
+                                id="online-qty-{{ row.product_id }}"
+                                class="field-input-sm w-16 tabular-nums"
+                                type="number"
+                                name="quantity"
+                                min="0"
+                                max="{{ row.stock_etalase }}"
+                                value="{{ row.quantity }}"
+                                required
+                            >
+                            <button type="submit" class="btn btn-secondary btn-sm">Ubah</button>
+                        </form>
+
+                        <form method="POST" action="{{ route("online_cart::destroy", row.product_id) }}">
+                            {{ csrf_field() }}
+                            <input type="hidden" name="_method" value="DELETE">
+                            <button type="submit" class="btn btn-ghost btn-sm text-red-700">Hapus</button>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        </section>
+
+        <aside class="panel p-5">
+            <h2 class="text-base font-semibold text-zinc-900">Checkout Pesanan COD</h2>
+            <p class="mt-1 text-xs text-zinc-500">Pembayaran dilakukan tunai saat kurir tiba.</p>
+
+            <div class="mt-4 flex items-baseline justify-between border-y border-zinc-100 py-3">
+                <span class="text-sm text-zinc-600">Total Tagihan</span>
+                <strong class="text-xl font-semibold text-zinc-900 tabular-nums">{{ total|idr }}</strong>
+            </div>
+
+            <form method="POST" action="{{ route("orders::store") }}" class="mt-4 space-y-4">
+                {{ csrf_field() }}
+                <div>
+                    <label for="address" class="field-label">Alamat Pengiriman Lengkap</label>
+                    <textarea id="address" class="field-textarea" name="address" rows="3" maxlength="500" required placeholder="Jalan, nomor, RT/RW, kelurahan, kecamatan">{{ old("address", "") }}</textarea>
+                    {{ field_error("address") }}
+                </div>
+
+                <div>
+                    <label for="phone" class="field-label">Nomor Telepon Aktif</label>
+                    <input id="phone" class="field-input" type="tel" name="phone" value="{{ old("phone", "") }}" maxlength="30" required placeholder="08xxxxxxxxxx">
+                    {{ field_error("phone") }}
+                </div>
+
+                <button type="submit" class="btn btn-primary w-full">Buat Pesanan COD</button>
+            </form>
+        </aside>
+    </div>
+{% else %}
+    <div class="panel p-10 text-center">
+        <h2 class="text-base font-semibold text-zinc-900">Keranjang masih kosong</h2>
+        <p class="mt-1 text-sm text-zinc-500">Tambahkan produk dari katalog untuk memulai pesanan online.</p>
+        <a href="{{ route("products::index") }}" class="btn btn-primary btn-sm mt-4">Lihat Katalog</a>
+    </div>
+{% endif %}
+{% endblock %}

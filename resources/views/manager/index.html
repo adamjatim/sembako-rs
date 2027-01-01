@@ -1,0 +1,99 @@
+{% extends "layouts.app" %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Ringkasan omzet POS selesai, pesanan online diterima, dan pemantauan stok kritis.</p>
+    </div>
+
+    <nav class="flex flex-wrap gap-1.5" aria-label="Navigasi laporan">
+        <a href="{{ route("manager_report::index") }}" class="btn btn-primary btn-sm">Ringkasan</a>
+        <a href="{{ route("manager_report::sales") }}" class="btn btn-secondary btn-sm">Penjualan</a>
+        <a href="{{ route("manager_report::top_products") }}" class="btn btn-secondary btn-sm">Produk Terlaris</a>
+        <a href="{{ route("manager_report::stock") }}" class="btn btn-secondary btn-sm">Kondisi Stok</a>
+    </nav>
+</div>
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Pendapatan Hari Ini</p>
+        <p class="mt-2 text-2xl font-semibold text-zinc-900 tabular-nums">{{ today.total_revenue|idr }}</p>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">{{ today.total_orders }} order settled</p>
+    </div>
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">7 Hari Terakhir</p>
+        <p class="mt-2 text-2xl font-semibold text-zinc-900 tabular-nums">{{ week.total_revenue|idr }}</p>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">POS {{ week.pos_revenue|idr }} · Online {{ week.online_revenue|idr }}</p>
+    </div>
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Bulan Berjalan</p>
+        <p class="mt-2 text-2xl font-semibold text-zinc-900 tabular-nums">{{ month.total_revenue|idr }}</p>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">{{ month.total_orders }} transaksi</p>
+    </div>
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Stok Etalase Kritis</p>
+        <p class="mt-2 text-2xl font-semibold text-zinc-900 tabular-nums">{{ critical_stock_count }}</p>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">Ambang batas ≤ {{ critical_threshold }} unit</p>
+    </div>
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <section class="panel overflow-hidden lg:col-span-2">
+        <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5">
+            <h2 class="text-sm font-semibold text-zinc-900">Produk Terlaris (7 Hari Terakhir)</h2>
+            <a href="{{ route("manager_report::top_products") }}" class="text-xs font-medium text-zinc-600 hover:text-zinc-900">Lihat semua &rarr;</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="table-clean">
+                <thead>
+                    <tr>
+                        <th>Produk</th>
+                        <th class="text-right">Terjual</th>
+                        <th class="text-right">Penjualan Bruto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in top_products %}
+                        <tr>
+                            <td class="font-medium text-zinc-900">{{ product.product_name }}</td>
+                            <td class="text-right tabular-nums">{{ product.quantity_sold }}</td>
+                            <td class="text-right font-semibold tabular-nums whitespace-nowrap">{{ product.gross_sales|idr }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="3" class="py-8 text-center text-zinc-500">Belum ada penjualan pada periode ini.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel p-5">
+        <h2 class="text-sm font-semibold text-zinc-900">Perbandingan Kanal (Hari Ini)</h2>
+        <div class="mt-4 space-y-3 text-sm">
+            <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+                <div>
+                    <p class="font-medium text-zinc-900">Kasir POS</p>
+                    <p class="text-xs text-zinc-500 tabular-nums">{{ today.pos_count }} order selesai</p>
+                </div>
+                <strong class="font-semibold text-zinc-900 tabular-nums">{{ today.pos_revenue|idr }}</strong>
+            </div>
+            <div class="flex items-center justify-between pb-1">
+                <div>
+                    <p class="font-medium text-zinc-900">Online COD</p>
+                    <p class="text-xs text-zinc-500 tabular-nums">{{ today.online_count }} order diterima</p>
+                </div>
+                <strong class="font-semibold text-zinc-900 tabular-nums">{{ today.online_revenue|idr }}</strong>
+            </div>
+        </div>
+
+        <div class="mt-5 border-t border-zinc-100 pt-4">
+            <a href="{{ route("manager_report::stock", critical_only=true) }}" class="btn btn-secondary btn-sm w-full">
+                Tinjau Stok Kritis ({{ critical_stock_count }})
+            </a>
+        </div>
+    </section>
+</div>
+{% endblock %}

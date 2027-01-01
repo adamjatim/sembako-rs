@@ -1,0 +1,63 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import field_error, pagination %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Pantau ketersediaan etalase dan catat penarikan barang rusak atau kedaluwarsa.</p>
+    </div>
+    <form method="GET" action="{{ route("etalase::index") }}" class="flex items-center gap-2">
+        <input type="search" name="search" value="{{ filters.search or "" }}" placeholder="Cari SKU atau nama..." class="field-input-sm w-56">
+        <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
+        {% if filters.search %}
+            <a href="{{ route("etalase::index") }}" class="btn btn-ghost btn-sm">Reset</a>
+        {% endif %}
+    </form>
+</div>
+
+{{ field_error("quantity") }}
+{{ field_error("note") }}
+
+<div class="panel overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th>Produk</th>
+                    <th class="text-right">Gudang</th>
+                    <th class="text-right">Etalase</th>
+                    <th>Penyesuaian Pengurangan Etalase</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products.data %}
+                    <tr>
+                        <td>
+                            <div class="font-medium text-zinc-900">{{ product.name }}</div>
+                            <div class="font-mono text-xs text-zinc-500">{{ product.sku }}</div>
+                        </td>
+                        <td class="text-right tabular-nums text-zinc-600">{{ product.stock_gudang }}</td>
+                        <td class="text-right font-semibold tabular-nums">{{ product.stock_etalase }}</td>
+                        <td>
+                            <form method="POST" action="{{ route("etalase_adjustments::store") }}" class="flex flex-wrap items-center gap-1.5">
+                                {{ csrf_field() }}
+                                <input type="hidden" name="product_id" value="{{ product.id }}">
+                                <input class="field-input-sm w-20 tabular-nums" type="number" name="quantity" min="1" max="{{ product.stock_etalase }}" step="1" required placeholder="Qty">
+                                <input class="field-input-sm w-48" type="text" name="note" maxlength="500" placeholder="Alasan penarikan">
+                                <button class="btn btn-secondary btn-sm" type="submit" {% if product.stock_etalase == 0 %}disabled{% endif %}>Catat Penarikan</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" class="py-10 text-center text-zinc-500">Belum ada produk terdaftar.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ pagination(products) }}
+{% endblock %}

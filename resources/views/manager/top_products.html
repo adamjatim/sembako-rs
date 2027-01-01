@@ -1,0 +1,51 @@
+{% extends "layouts.app" %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Peringkat 25 produk berdasarkan jumlah unit terjual.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <form method="GET" action="{{ route("manager_report::top_products") }}" class="flex items-center gap-2">
+            <select name="period" class="field-select-sm">
+                <option value="today" {% if filters.period == "today" %}selected{% endif %}>Hari Ini</option>
+                <option value="7d" {% if filters.period == "7d" %}selected{% endif %}>7 Hari Terakhir</option>
+                <option value="30d" {% if filters.period == "30d" %}selected{% endif %}>30 Hari Terakhir</option>
+            </select>
+            <button type="submit" class="btn btn-secondary btn-sm">Terapkan</button>
+        </form>
+        <a href="{{ route("manager_report::index") }}" class="btn btn-ghost btn-sm">Ringkasan</a>
+    </div>
+</div>
+
+<div class="panel overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th class="w-16">#</th>
+                    <th>Produk</th>
+                    <th class="text-right">Unit Terjual</th>
+                    <th class="text-right">Penjualan Bruto</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                    <tr>
+                        <td class="text-xs text-zinc-500 tabular-nums">{{ loop.index }}</td>
+                        <td class="font-medium text-zinc-900">{{ product.product_name }}</td>
+                        <td class="text-right font-medium tabular-nums">{{ product.quantity_sold }}</td>
+                        <td class="text-right font-semibold tabular-nums whitespace-nowrap">{{ product.gross_sales|idr }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" class="py-10 text-center text-zinc-500">Belum ada data penjualan pada periode ini.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

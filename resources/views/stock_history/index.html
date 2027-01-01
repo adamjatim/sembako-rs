@@ -1,0 +1,78 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import movement_type_badge, pagination %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Audit pergerakan stok masuk, transfer, penjualan, penyesuaian, pembatalan, dan retur.</p>
+    </div>
+
+    <form method="GET" action="{{ route("stock_history::index") }}" class="flex items-center gap-2">
+        <select name="type" class="field-select-sm">
+            <option value="">Semua Aktivitas</option>
+            <option value="in" {% if filters.type == "in" %}selected{% endif %}>Masuk Gudang</option>
+            <option value="move" {% if filters.type == "move" %}selected{% endif %}>Pindah ke Etalase</option>
+            <option value="sale" {% if filters.type == "sale" %}selected{% endif %}>Penjualan</option>
+            <option value="adjustment" {% if filters.type == "adjustment" %}selected{% endif %}>Penyesuaian</option>
+            <option value="cancel" {% if filters.type == "cancel" %}selected{% endif %}>Pembatalan</option>
+            <option value="return" {% if filters.type == "return" %}selected{% endif %}>Retur</option>
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    </form>
+</div>
+
+<div class="panel overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th>Waktu</th>
+                    <th>Produk</th>
+                    <th>Aktivitas</th>
+                    <th class="text-right">Jumlah</th>
+                    <th>Alur Lokasi</th>
+                    <th>Petugas</th>
+                    <th>Catatan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for movement in movements.data %}
+                    <tr>
+                        <td class="whitespace-nowrap text-xs text-zinc-500 tabular-nums">
+                            {{ movement.created_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}
+                        </td>
+                        <td>
+                            {% if movement.product is defined and movement.product %}
+                                <div class="font-medium text-zinc-900">{{ movement.product.name }}</div>
+                                <div class="font-mono text-xs text-zinc-500">{{ movement.product.sku }}</div>
+                            {% else %}
+                                <span class="font-mono text-xs">#{{ movement.product_id }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ movement_type_badge(movement["type"]) }}</td>
+                        <td class="text-right font-semibold tabular-nums">{{ movement.quantity }}</td>
+                        <td class="whitespace-nowrap text-xs text-zinc-600">
+                            {{ movement.from_location or "—" }} &rarr; {{ movement.to_location or "—" }}
+                        </td>
+                        <td class="text-xs text-zinc-600">
+                            {% if movement.user is defined and movement.user %}
+                                {{ movement.user.name }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td class="max-w-xs text-xs text-zinc-500">{{ movement.note or "—" }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="py-10 text-center text-zinc-500">Belum ada pergerakan stok tercatat.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ pagination(movements) }}
+{% endblock %}

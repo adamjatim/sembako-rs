@@ -1,0 +1,190 @@
+{% from "components.ui" import flash_banners %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f6f6f4">
+    <title>{{ title }} — {{ app_name }}</title>
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700">
+    {{ vite("resources/css/app.css") }}
+</head>
+<body class="flex min-h-screen flex-col bg-[#f6f6f4] font-sans text-zinc-900">
+    <header class="border-b border-zinc-200 bg-white print:hidden">
+        <div class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+            <div class="flex items-center gap-6">
+                <a href="{{ route("products::index") }}" class="flex items-center gap-2 text-base font-semibold tracking-tight text-zinc-900">
+                    <span class="inline-block h-2.5 w-2.5 rounded-xs bg-zinc-900" aria-hidden="true"></span>
+                    <span>{{ app_name }}</span>
+                </a>
+
+                <nav class="hidden items-center gap-1 md:flex" aria-label="Navigasi utama">
+                    <a
+                        href="{{ route("products::index") }}"
+                        class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/katalog') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                    >
+                        Katalog
+                    </a>
+
+                    {% if user %}
+                        {% if user.role == "member" %}
+                            <a
+                                href="{{ route("online_cart::show") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/keranjang') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Keranjang{% if cart_count > 0 %} <span class="ml-1 rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">{{ cart_count }}</span>{% endif %}
+                            </a>
+                            <a
+                                href="{{ route("orders::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/pesanan') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Pesanan Saya
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "admin" or user.role == "editor" %}
+                            <a
+                                href="{{ route("admin_products::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/admin/products') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Produk
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "kasir" or user.role == "admin" %}
+                            <a
+                                href="{{ route("pos_orders::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/kasir') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Kasir POS{% if cart_count > 0 %} <span class="ml-1 rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">{{ cart_count }}</span>{% endif %}
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "gudang" or user.role == "admin" %}
+                            <a
+                                href="{{ route("gudang::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/gudang') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Gudang
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "penata_barang" or user.role == "admin" %}
+                            <a
+                                href="{{ route("etalase::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/etalase') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Etalase
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "gudang" or user.role == "penata_barang" or user.role == "admin" %}
+                            <a
+                                href="{{ route("stock_history::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/stok') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Riwayat Stok
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "kurir" or user.role == "kasir" or user.role == "manajer" or user.role == "admin" %}
+                            <a
+                                href="{{ route("orders::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/pesanan') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                {{ "Pengiriman" if user.role == "kurir" else "Pesanan" }}
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "kasir" or user.role == "admin" %}
+                            <a
+                                href="{{ route("returns::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/admin/returns') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Retur
+                            </a>
+                        {% endif %}
+
+                        {% if user.role == "manajer" or user.role == "admin" %}
+                            <a
+                                href="{{ route("manager_report::index") }}"
+                                class="rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors {{ 'bg-zinc-100 text-zinc-900' if current_path is startingwith('/manajer') else 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900' }}"
+                            >
+                                Laporan
+                            </a>
+                        {% endif %}
+                    {% endif %}
+                </nav>
+            </div>
+
+            <div class="flex items-center gap-2">
+                {% if user %}
+                    <a
+                        href="{{ route("dashboard::show") }}"
+                        class="hidden items-center gap-2 rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 sm:inline-flex"
+                    >
+                        <span>{{ user.name }}</span>
+                        <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-500">{{ user.role }}</span>
+                    </a>
+                    <form method="POST" action="{{ route("auth::logout") }}">
+                        {{ csrf_field() }}
+                        <button type="submit" class="btn btn-ghost btn-sm">Keluar</button>
+                    </form>
+                {% else %}
+                    <a href="{{ route("auth::show_login") }}" class="btn btn-ghost btn-sm">Masuk</a>
+                    <a href="{{ route("register::create") }}" class="btn btn-primary btn-sm">Daftar</a>
+                {% endif %}
+
+                <details class="relative md:hidden">
+                    <summary class="btn btn-secondary btn-sm list-none cursor-pointer">Menu</summary>
+                    <div class="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-sm">
+                        <a href="{{ route("products::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Katalog</a>
+                        {% if user %}
+                            <a href="{{ route("dashboard::show") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Dashboard</a>
+                            {% if user.role == "member" %}
+                                <a href="{{ route("online_cart::show") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Keranjang ({{ cart_count }})</a>
+                                <a href="{{ route("orders::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Pesanan Saya</a>
+                            {% endif %}
+                            {% if user.role == "admin" or user.role == "editor" %}
+                                <a href="{{ route("admin_products::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Kelola Produk</a>
+                            {% endif %}
+                            {% if user.role == "kasir" or user.role == "admin" %}
+                                <a href="{{ route("pos_orders::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Kasir POS</a>
+                                <a href="{{ route("returns::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Retur Barang</a>
+                            {% endif %}
+                            {% if user.role == "gudang" or user.role == "admin" %}
+                                <a href="{{ route("gudang::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Stok Gudang</a>
+                            {% endif %}
+                            {% if user.role == "penata_barang" or user.role == "admin" %}
+                                <a href="{{ route("etalase::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Stok Etalase</a>
+                            {% endif %}
+                            {% if user.role == "gudang" or user.role == "penata_barang" or user.role == "admin" %}
+                                <a href="{{ route("stock_history::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Riwayat Stok</a>
+                            {% endif %}
+                            {% if user.role == "kurir" or user.role == "kasir" or user.role == "manajer" or user.role == "admin" %}
+                                <a href="{{ route("orders::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">{{ "Pengiriman" if user.role == "kurir" else "Pesanan" }}</a>
+                            {% endif %}
+                            {% if user.role == "manajer" or user.role == "admin" %}
+                                <a href="{{ route("manager_report::index") }}" class="block rounded px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50">Laporan Manajer</a>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </details>
+            </div>
+        </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+        {{ flash_banners() }}
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="border-t border-zinc-200 bg-white print:hidden">
+        <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 text-xs text-zinc-500 sm:px-6">
+            <span>{{ app_name }}</span>
+            <span>Operasional Toko &amp; Distribusi Grosir</span>
+        </div>
+    </footer>
+</body>
+</html>

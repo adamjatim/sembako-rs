@@ -1,0 +1,79 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import order_status_badge, order_type_badge %}
+
+{% block content %}
+<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Hanya menghitung transaksi POS selesai dan pesanan online yang sudah diterima.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <form method="GET" action="{{ route("manager_report::sales") }}" class="flex items-center gap-2">
+            <select name="period" class="field-select-sm">
+                <option value="today" {% if filters.period == "today" %}selected{% endif %}>Hari Ini</option>
+                <option value="7d" {% if filters.period == "7d" %}selected{% endif %}>7 Hari Terakhir</option>
+                <option value="30d" {% if filters.period == "30d" %}selected{% endif %}>30 Hari Terakhir</option>
+            </select>
+            <button type="submit" class="btn btn-secondary btn-sm">Terapkan</button>
+        </form>
+        <a href="{{ route("manager_report::index") }}" class="btn btn-ghost btn-sm">Ringkasan</a>
+    </div>
+</div>
+
+<div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Total Pendapatan</p>
+        <p class="mt-2 text-2xl font-semibold text-zinc-900 tabular-nums">{{ summary.total_revenue|idr }}</p>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">{{ summary.total_orders }} order</p>
+    </div>
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Kasir POS</p>
+        <p class="mt-2 text-2xl font-semibold text-zinc-900 tabular-nums">{{ summary.pos_revenue|idr }}</p>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">{{ summary.pos_count }} order</p>
+    </div>
+    <div class="panel p-5">
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Pesanan Online</p>
+        <p class="mt-2 text-2xl font-semibold text-zinc-900 tabular-nums">{{ summary.online_revenue|idr }}</p>
+        <p class="mt-1 text-xs text-zinc-500 tabular-nums">{{ summary.online_count }} order</p>
+    </div>
+</div>
+
+<div class="panel overflow-hidden">
+    <div class="border-b border-zinc-200 px-5 py-3.5">
+        <h2 class="text-sm font-semibold text-zinc-900">Transaksi Terbaru pada Periode</h2>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="table-clean">
+            <thead>
+                <tr>
+                    <th>Nomor</th>
+                    <th>Waktu</th>
+                    <th>Kanal</th>
+                    <th>Status</th>
+                    <th class="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                    <tr>
+                        <td class="font-mono text-xs">
+                            <a href="{{ route("orders::show", order) }}" class="text-zinc-900 underline underline-offset-4">
+                                {{ order.order_number or ("#" ~ order.id) }}
+                            </a>
+                        </td>
+                        <td class="whitespace-nowrap text-xs text-zinc-500 tabular-nums">{{ order.created_at|date("%d %b %Y %H:%M", tz="Asia/Jakarta") }}</td>
+                        <td>{{ order_type_badge(order.order_type) }}</td>
+                        <td>{{ order_status_badge(order.status) }}</td>
+                        <td class="text-right font-semibold tabular-nums whitespace-nowrap">{{ order.total|idr }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="py-10 text-center text-zinc-500">Belum ada transaksi selesai pada periode ini.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

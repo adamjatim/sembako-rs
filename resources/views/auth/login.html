@@ -1,0 +1,38 @@
+{% extends "layouts.app" %}
+{% from "components.ui" import field_error %}
+
+{% block content %}
+<div class="mx-auto max-w-sm py-6">
+    <div class="panel p-6 sm:p-8">
+        <h1 class="text-xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Masuk dengan email dan password akun Anda.</p>
+
+        <form method="POST" action="{{ route("auth::login") }}" class="mt-6 space-y-4">
+            {{ csrf_field() }}
+            <div>
+                <label for="email" class="field-label">Email</label>
+                <input id="email" class="field-input" type="email" name="email" value="{{ old("email", "") }}" placeholder="nama@contoh.test" required autofocus>
+                {{ field_error("email") }}
+            </div>
+
+            <div>
+                <label for="password" class="field-label">Password</label>
+                <input id="password" class="field-input" type="password" name="password" placeholder="Masukkan password" required>
+                {{ field_error("password") }}
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-zinc-600">
+                <input type="checkbox" name="remember" value="1" class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900">
+                <span>Ingat sesi login saya</span>
+            </label>
+
+            <button type="submit" class="btn btn-primary w-full">Masuk</button>
+        </form>
+
+        <p class="mt-6 border-t border-zinc-100 pt-4 text-center text-xs text-zinc-500">
+            Belum punya akun?
+            <a href="{{ route("register::create") }}" class="font-medium text-zinc-900 underline underline-offset-4">Daftar sebagai member</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

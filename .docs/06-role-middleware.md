@@ -1,0 +1,275 @@
+# Bab 06 — Role, Middleware, & Dashboard
+
+###### [← Sebelumnya: 05 — Autentikasi](./05-autentikasi.md) | [Daftar Isi](./README.md) | [Lanjut ke 07: Katalog Harga Member →](./07-katalog-harga-member.md)
+
+---
+
+## 🎯 Konteks
+
+Autentikasi menjawab pertanyaan "siapa yang sedang login?". Otorisasi menjawab "apa yang boleh dilakukan pengguna tersebut?". Toko grosir membutuhkan perbedaan akses antara member, editor, kasir, petugas gudang, dan admin.
+
+Bab ini menambahkan kolom role, middleware untuk membatasi route, dan dashboard sederhana. Role di sini adalah mekanisme otorisasi aplikasi; jangan menganggap autentikasi saja sudah cukup untuk melindungi aksi.
+
+## 🗄️ Migration — Tambah Kolom role
+
+Buat migration:
+
+~~~bash
+laravel make:migration add_role_to_users_table
+~~~
+
+Isi fungsi `migrate` pada file baru:
+
+~~~rust
+use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .alter("users", |table| {
+            table.string("role").default("member");
+        })
+        .await
+}
+~~~
+
+Migration v0.5.0 menggunakan `alter` untuk mengubah tabel yang sudah ada. Migration bersifat forward-only; jangan menambahkan `down()` atau mengandalkan perintah rollback.
+
+## 🧱 Update Model User
+
+Tambahkan field role pada `src/models/user.rs`. Pertahankan semua field bawaan, terutama `Authenticatable`, `PasswordHash`, dan `RememberToken`:
+
+~~~rust
+use laravel::auth::{Authenticatable, RememberToken};
+use laravel::hash::PasswordHash;
+use laravel::model::model;
+use laravel::time::Timestamp;
+
+#[model]
+#[derive(Authenticatable)]
+pub struct User {
+    pub id: u64,
+    pub name: String,
+    pub email: String,
+    pub email_verified_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+    #[default]
+    pub role: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+~~~
+
+Kolom `role` memiliki default database `member`. Atribut `#[default]` pada field model memberi tahu macro model bahwa database menyediakan nilai default, sehingga field dapat diabaikan saat membuat record baru.
+
+## 🛡️ Middleware require_role
+
+Buat atau ubah `src/http/middleware/require_role.rs`:
+
+~~~rust
+use laravel::auth::Auth;
+use laravel::http::{middleware, Next, Request, Response};
+use laravel::prelude::*;
+
+use crate::models::User;
+
+#[middleware]
+pub async fn require_role(
+    auth: Auth<User>,
+    request: Request,
+    next: Next,
+    roles: &'static [&'static str],
+) -> laravel::Result<Response> {
+    let user = auth.user().await?;
+
+    laravel::abort_unless(
+        user.is_some_and(|user| roles.contains(&user.role.as_str())),
+        403,
+    )?;
+
+    Ok(next.run(request).await)
+}
+~~~
+
+Parameter layanan seperti `Auth<User>` diletakkan sebelum `request`, sedangkan parameter konfigurasi middleware diletakkan setelah `next`. Saat mendaftarkan middleware, kita hanya mengirim daftar role:
+
+~~~rust
+route
+    .prefix("/admin")
+    .middleware(require_role(&["admin", "editor"]))
+    .group(|route| {
+        route.get("/", admin::index);
+    });
+~~~
+
+Middleware menghentikan request dengan status 403 jika pengguna tidak memiliki role yang sesuai. Route yang memerlukan login juga sebaiknya diletakkan di dalam grup `Authenticate` agar guest diarahkan ke halaman login.
+
+## 🌐 Middleware share_context
+
+Buat `src/http/middleware/share_context.rs`:
+
+~~~rust
+use laravel::http::{middleware, Next, Request, Response};
+use laravel::prelude::*;
+
+use crate::models::User;
+
+#[middleware]
+pub async fn share_context(
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    let user: Option<User> = request.user().await?;
+    laravel::view::share("user", user);
+
+    Ok(next.run(request).await)
+}
+~~~
+
+`view::share` membagikan data hanya untuk view yang dirender pada request tersebut. `app_name` sudah tersedia sebagai global template, jadi tidak perlu mengirim ulang nama aplikasi dari middleware atau setiap handler.
+
+Daftarkan kedua modul di `src/http/middleware/mod.rs`:
+
+~~~rust
+pub mod require_role;
+pub mod share_context;
+
+pub use require_role::require_role;
+pub use share_context::share_context;
+~~~
+
+## 🧭 Dashboard
+
+Buat `src/http/handlers/dashboard.rs`:
+
+~~~rust
+use laravel::prelude::*;
+use laravel::view::View;
+
+#[laravel::auth::page(home)]
+pub async fn show() -> View {
+    view("dashboard.index", data! {
+        title => "Dashboard",
+    })
+}
+~~~
+
+Atribut `#[laravel::auth::page(home)]` menandai halaman tujuan pengguna yang sudah login. Buat view `resources/views/dashboard/index.html`:
+
+~~~html
+{% extends "layouts.app" %}
+
+{% block content %}
+<h1 class="mb-6 text-2xl font-bold">{{ title }}</h1>
+
+{% if user %}
+    <p>Selamat datang, {{ user.name }}.</p>
+    <p>Role: {{ user.role }}</p>
+
+    {% if user.role == "admin" or user.role == "editor" %}
+        <a href="{{ route("admin::index") }}">Panel pengelolaan</a>
+    {% else %}
+        <a href="{{ route("products::index") }}">Lihat katalog</a>
+    {% endif %}
+
+    <form method="POST" action="{{ route("auth::logout") }}">
+        {{ csrf_field() }}
+        <button type="submit">Keluar</button>
+    </form>
+{% endif %}
+{% endblock %}
+~~~
+
+Tambahkan handler dashboard dan admin placeholder, serta deklarasikan modulnya pada `src/http/handlers/mod.rs`.
+
+## 🧩 Route
+
+Gabungkan route berikut dengan route yang sudah ada di `src/routes/web.rs`:
+
+~~~rust
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::prelude::*;
+
+use crate::http::handlers::{admin, auth, dashboard, products, register, welcome};
+use crate::http::middleware::{require_role, share_context};
+
+pub fn routes(route: &mut Router) {
+    route.middleware(share_context).group(|route| {
+        route.get("/", welcome::show);
+        route.get("/katalog", products::index);
+
+        route.middleware(RedirectIfAuthenticated).group(|route| {
+            route.get("/login", auth::show_login);
+            route.post("/login", auth::login);
+            route.get("/register", register::create);
+            route.post("/register", register::store);
+        });
+
+        route.middleware(Authenticate).group(|route| {
+            route.post("/logout", auth::logout);
+            route.get("/dashboard", dashboard::show);
+        });
+
+        route
+            .prefix("/admin")
+            .middleware(Authenticate)
+            .middleware(require_role(&["admin", "editor"]))
+            .group(|route| {
+                route.get("/", admin::index);
+            });
+    });
+}
+~~~
+
+Fallback 404 bawaan skeleton tetap dipertahankan setelah grup ini. Jika route katalog sudah terdaftar sebelumnya, jangan mendaftarkannya dua kali; pindahkan deklarasinya ke dalam grup `share_context`.
+
+## 🌱 Akun Uji
+
+Untuk akun demo, buat fungsi seeder terpisah menggunakan `#[seeder]` dan `create!`. Jangan membuat struct yang mengimplementasikan trait Seeder:
+
+~~~rust
+use laravel::db::seeder;
+use laravel::model::create;
+
+use crate::models::User;
+
+#[seeder]
+pub async fn demo_users() -> laravel::Result<()> {
+    create!([
+        User { name: "Admin Toko", email: "admin@tokogrosir.test", password: "password", role: "admin" },
+        User { name: "Editor Produk", email: "editor@tokogrosir.test", password: "password", role: "editor" },
+        User { name: "Member Contoh", email: "member@tokogrosir.test", password: "password", role: "member" },
+        User { name: "Kasir Contoh", email: "kasir@tokogrosir.test", password: "password", role: "kasir" },
+        User { name: "Petugas Gudang", email: "gudang@tokogrosir.test", password: "password", role: "gudang" },
+        User { name: "Penata Barang", email: "etalase@tokogrosir.test", password: "password", role: "penata_barang" },
+        User { name: "Kurir Contoh", email: "kurir@tokogrosir.test", password: "password", role: "kurir" },
+        User { name: "Manajer Contoh", email: "manajer@tokogrosir.test", password: "password", role: "manajer" },
+    ])
+    .await?;
+
+    Ok(())
+}
+~~~
+
+Tambahkan `pub mod demo_users;` ke `database/seeders/mod.rs` tanpa menghapus seeder bawaan `database`, lalu jalankan:
+
+~~~bash
+laravel migrate
+laravel db:seed demo_users
+~~~
+
+Jalankan seeder hanya pada database pengembangan yang sesuai. Gunakan kredensial demo ini hanya untuk lingkungan lokal.
+
+## 🧯 Catatan Jebakan
+
+- **Migration gagal karena method `table` tidak ada** — gunakan `tx.schema().alter(...)`.
+- **User tidak dapat di-serialize** — pertahankan `#[serde(skip)]` pada password dan remember token.
+- **Guest diarahkan ke 403 pada halaman admin** — pasang `Authenticate` sebelum middleware role.
+- **Global `user` tidak tersedia di view** — pastikan `share_context` terpasang pada grup route yang mencakup halaman tersebut.
+- **`#[default]` hilang pada field role** — model harus mengetahui bahwa kolom tersebut memiliki default database.
+
+## ✅ Ringkasan Bab 6
+
+Aplikasi kini memiliki role dasar, middleware untuk pembatasan akses, data user bersama untuk template, dan dashboard. Fitur bisnis per role akan dibangun pada bab-bab selanjutnya.

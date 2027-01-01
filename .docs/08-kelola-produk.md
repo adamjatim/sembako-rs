@@ -1,0 +1,250 @@
+# Bab 08 — Kelola Produk
+
+###### [← Sebelumnya: 07 — Katalog Harga Member](./07-katalog-harga-member.md) | [Daftar Isi](./README.md) | [Lanjut ke 09: Kasir POS →](./09-kasir-pos.md)
+
+---
+
+## 🎯 Konteks
+
+Produk masih dimasukkan melalui seeder. Manajer dan editor membutuhkan halaman untuk menambah, mengubah, menghapus, serta memublikasikan produk.
+
+Bab ini memakai `#[laravel::input]`, `Valid<T>`, fill struct, `create!`, dan `update!` sesuai API Laravel Rust v0.5.0.
+
+## 🧾 Input Produk
+
+Buat `src/http/handlers/admin_products.rs` dan deklarasikan modulnya pada `src/http/handlers/mod.rs`.
+
+Di file handler, definisikan input:
+
+~~~rust
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::validation::invalid;
+use laravel::view::View;
+
+use crate::models::Product;
+
+#[laravel::input(fills = Product)]
+#[validate(authenticated)]
+pub struct StoreProduct {
+    #[validate(required, max_length(50), unique(Product::sku))]
+    pub sku: String,
+
+    #[validate(required, max_length(200))]
+    pub name: String,
+
+    #[validate(max_length(100))]
+    pub category: Option<String>,
+
+    #[validate(required, min_value(100))]
+    pub price: i64,
+
+    #[validate(min_value(0))]
+    pub member_price: Option<i64>,
+
+    #[validate(required, min_value(0))]
+    pub stock: i64,
+}
+
+#[laravel::input(fills = Product)]
+#[validate(authenticated)]
+pub struct UpdateProduct {
+    #[validate(required, max_length(50))]
+    pub sku: String,
+
+    #[validate(required, max_length(200))]
+    pub name: String,
+
+    #[validate(max_length(100))]
+    pub category: Option<String>,
+
+    #[validate(required, min_value(100))]
+    pub price: i64,
+
+    #[validate(min_value(0))]
+    pub member_price: Option<i64>,
+
+    #[validate(required, min_value(0))]
+    pub stock: i64,
+}
+~~~
+
+Fill struct membatasi kolom yang dapat diisi dari request. Field seperti `published_at`, `id`, dan timestamps tidak dapat ditentukan pengguna melalui form ini.
+
+`#[validate(authenticated)]` memastikan hanya pengguna login yang dapat mengirim input. Pembatasan role tetap dilakukan oleh middleware route. Validasi bukan pengganti otorisasi.
+
+## 🧩 Handler CRUD
+
+Tambahkan handler berikut pada file yang sama:
+
+~~~rust
+pub async fn index() -> laravel::Result<View> {
+    let products = Product::query()
+        .order_by(Product::id.desc())
+        .get()
+        .await?;
+
+    Ok(view("admin.products.index", data! {
+        title => "Kelola Produk",
+        products,
+    }))
+}
+
+pub async fn create() -> View {
+    view("admin.products.create", data! {
+        title => "Tambah Produk",
+    })
+}
+
+pub async fn store(Valid(input): Valid<StoreProduct>) -> laravel::Result<Redirect> {
+    create!(Product {
+        published_at: None,
+        ..input
+    })
+    .await?;
+
+    Ok(Redirect::to("/admin/products"))
+}
+
+pub async fn edit(product: Product) -> View {
+    view("admin.products.edit", data! {
+        title => "Edit Produk",
+        product,
+    })
+}
+
+pub async fn update(
+    mut product: Product,
+    Valid(input): Valid<UpdateProduct>,
+) -> laravel::Result<Redirect> {
+    let duplicate = Product::query()
+        .filter(Product::sku.eq(&input.sku))
+        .filter(Product::id.ne(product.id))
+        .exists()
+        .await?;
+
+    if duplicate {
+        invalid!(sku => "SKU sudah digunakan produk lain.");
+    }
+
+    update!(product { ..input }).await?;
+
+    Ok(Redirect::to("/admin/products"))
+}
+
+pub async fn destroy(product: Product) -> laravel::Result<Redirect> {
+    product.delete().await?;
+
+    Ok(Redirect::to("/admin/products"))
+}
+~~~
+
+`Valid<T>` harus menjadi parameter handler terakhir karena extractor membaca request body. `create!` memasukkan record baru dan mengembalikan model tersimpan. `update!` hanya menulis field yang diberikan. `delete()` menghapus record dan mengonsumsi model.
+
+Validasi SKU saat create menggunakan `unique(Product::sku)`. Saat update, query manual mengecualikan ID produk yang sedang diubah; jika duplikat ditemukan, `invalid!` mengembalikan error validasi ke form.
+
+## 📣 Publish dan Unpublish
+
+Pisahkan aksi publikasi menjadi sub-resource `published_products`, bukan menambah custom verb ke handler produk:
+
+~~~rust
+use laravel::model::update;
+use laravel::prelude::*;
+
+use crate::models::Product;
+
+pub async fn store(mut product: Product) -> laravel::Result<Redirect> {
+    update!(product { published_at: Some(laravel::now()) }).await?;
+    Ok(Redirect::back())
+}
+
+pub async fn destroy(mut product: Product) -> laravel::Result<Redirect> {
+    update!(product { published_at: None }).await?;
+    Ok(Redirect::back())
+}
+~~~
+
+Deklarasikan `pub mod admin_products;` dan `pub mod published_products;` pada `src/http/handlers/mod.rs`.
+
+## 🧭 Route Admin
+
+Tambahkan grup ini pada `src/routes/web.rs`:
+
+~~~rust
+use laravel::auth::Authenticate;
+use laravel::prelude::*;
+
+use crate::http::handlers::{admin, admin_products, published_products};
+use crate::http::middleware::require_role;
+
+route
+    .prefix("/admin")
+    .middleware(Authenticate)
+    .middleware(require_role(&["admin", "editor"]))
+    .group(|route| {
+        route.get("/", admin::index);
+        route.get("/products", admin_products::index);
+        route.get("/products/create", admin_products::create);
+        route.post("/products", admin_products::store);
+        route.get("/products/{product}/edit", admin_products::edit);
+        route.patch("/products/{product}", admin_products::update);
+        route.delete("/products/{product}", admin_products::destroy);
+        route.post("/products/{product}/publish", published_products::store);
+        route.delete("/products/{product}/publish", published_products::destroy);
+    });
+~~~
+
+Pastikan `admin::index` sudah dibuat pada Bab 6. Middleware Authenticate menjaga guest, sedangkan `require_role` memeriksa admin/editor.
+
+## 🎨 Form dan CSRF
+
+Contoh form create di `resources/views/admin/products/create.html`:
+
+~~~html
+{% extends "layouts.app" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+
+{% if error("sku") %}<p class="text-red-600">{{ error("sku") }}</p>{% endif %}
+{% if error("name") %}<p class="text-red-600">{{ error("name") }}</p>{% endif %}
+{% if error("price") %}<p class="text-red-600">{{ error("price") }}</p>{% endif %}
+
+<form method="POST" action="{{ route("admin_products::store") }}">
+    {{ csrf_field() }}
+    <input name="sku" value="{{ old("sku", "") }}" required placeholder="SKU">
+    <input name="name" value="{{ old("name", "") }}" required placeholder="Nama produk">
+    <input name="category" value="{{ old("category", "") }}" placeholder="Kategori">
+    <input type="number" name="price" value="{{ old("price", "") }}" min="100" required>
+    <input type="number" name="member_price" value="{{ old("member_price", "") }}" min="0">
+    <input type="number" name="stock" value="{{ old("stock", "0") }}" min="0" required>
+    <button type="submit">Simpan</button>
+</form>
+{% endblock %}
+~~~
+
+Untuk form edit, gunakan action `route("admin_products::update", product)`, sertakan `csrf_field()` dan hidden `_method=PATCH`. Untuk delete dan unpublish, gunakan POST dengan hidden `_method=DELETE`. HTML form hanya mendukung GET dan POST; Laravel menyediakan method spoofing untuk PATCH/DELETE.
+
+Gunakan `old("field", nilai_awal)` dan `error("field")`, bukan akses object seperti `old.field` atau variabel generik `error`.
+
+## 🚀 Verifikasi
+
+~~~bash
+cargo check
+laravel route:list
+npm run dev
+~~~
+
+Uji sebagai admin/editor dan pastikan guest maupun member biasa tidak dapat membuka `/admin/products`. Uji SKU duplikat, harga negatif, dan submit form tanpa CSRF token.
+
+## 🧯 Catatan Jebakan
+
+- **Struct input tidak dikenali** — gunakan `#[laravel::input(fills = Product)]`, bukan hanya `Deserialize`.
+- **Validation type missing authorization** — tambahkan `#[validate(authenticated)]` atau kebijakan yang sesuai.
+- **Form POST ditolak CSRF** — tambahkan `csrf_field()`.
+- **Field yang tidak boleh diedit ikut terisi** — fill struct harus hanya memuat kolom yang boleh diubah.
+- **Method model tidak ditemukan** — gunakan `create!`, `update!`, dan `delete()` sesuai API model v0.5.0.
+
+## ✅ Ringkasan Bab 8
+
+Admin/editor sekarang dapat mengelola produk dengan input tervalidasi, fill struct yang membatasi mass assignment, route terlindungi, dan aksi publish/unpublish yang terpisah.
