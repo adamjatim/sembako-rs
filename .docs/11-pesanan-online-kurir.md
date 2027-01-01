@@ -4,6 +4,8 @@
 
 ---
 
+> **Catatan keselarasan repository:** bab ini memuat materi tutorial dari tahap pengembangan sebelumnya. Untuk source path dan aturan bisnis yang benar-benar aktif saat ini, gunakan [Referensi Implementasi Aktual](./IMPLEMENTASI-AKTUAL.md). Apabila snippet lama berbeda dengan source code, ikuti referensi aktual tersebut.
+
 ## 🎯 Konteks
 
 Bab 9 membangun penjualan langsung melalui kasir. Bab ini menambahkan jalur penjualan online: member memilih produk, mengisi alamat pengiriman, lalu kurir mengantarkan pesanan.
