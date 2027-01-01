@@ -17,6 +17,47 @@ pub struct CartItem {
     pub quantity: i64,
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{CartItem, normalize_cart};
+
+    #[test]
+    fn normalize_cart_merges_duplicate_product_ids_and_sorts_them() {
+        let cart = [
+            CartItem { product_id: 9, quantity: 2 },
+            CartItem { product_id: 4, quantity: 1 },
+            CartItem { product_id: 9, quantity: 3 },
+        ];
+
+        let normalized = normalize_cart(&cart).expect("valid cart should normalize");
+
+        assert_eq!(normalized.len(), 2);
+        assert_eq!(normalized[0].product_id, 4);
+        assert_eq!(normalized[0].quantity, 1);
+        assert_eq!(normalized[1].product_id, 9);
+        assert_eq!(normalized[1].quantity, 5);
+    }
+
+    #[test]
+    fn normalize_cart_rejects_non_positive_values() {
+        let zero_quantity = [CartItem { product_id: 1, quantity: 0 }];
+        let negative_product = [CartItem { product_id: -1, quantity: 1 }];
+
+        assert!(normalize_cart(&zero_quantity).is_err());
+        assert!(normalize_cart(&negative_product).is_err());
+    }
+
+    #[test]
+    fn normalize_cart_rejects_quantity_overflow() {
+        let cart = [
+            CartItem { product_id: 7, quantity: i64::MAX },
+            CartItem { product_id: 7, quantity: 1 },
+        ];
+
+        assert!(normalize_cart(&cart).is_err());
+    }
+}
+
 fn normalize_cart(cart: &[CartItem]) -> laravel::Result<Vec<CartItem>> {
     let mut quantities = BTreeMap::<i64, i64>::new();
 
