@@ -4,11 +4,13 @@
 
 ---
 
+> **Catatan keselarasan repository:** bab ini memuat materi tutorial dari tahap pengembangan sebelumnya. Untuk source path dan aturan bisnis yang benar-benar aktif saat ini, gunakan [Referensi Implementasi Aktual](./IMPLEMENTASI-AKTUAL.md). Apabila snippet lama berbeda dengan source code, ikuti referensi aktual tersebut.
+
 ## 🎯 Konteks
 
 Produk masih dimasukkan melalui seeder. Manajer dan editor membutuhkan halaman untuk menambah, mengubah, menghapus, serta memublikasikan produk.
 
-Bab ini memakai `#[laravel::input]`, `Valid<T>`, fill struct, `create!`, dan `update!` sesuai API Laravel Rust v0.5.0.
+Bab ini memakai `#[laravel::input]`, `Valid<T>`, fill struct, `create!`, dan `update!` sesuai API Laravel for Rust v0.7.
 
 ## 🧾 Input Produk
 
