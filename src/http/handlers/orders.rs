@@ -170,8 +170,12 @@ pub async fn show(
         && order.status == OrderStatus::Pending
         && user.can(OrderPolicy::cancel, &order).await?;
 
-    let can_receive_return = (order.status == OrderStatus::Completed
-        || order.status == OrderStatus::Delivered)
+    let return_eligible = matches!(
+        (order.order_type, order.status),
+        (OrderType::Pos, OrderStatus::Completed)
+            | (OrderType::Online, OrderStatus::Delivered)
+    );
+    let can_receive_return = return_eligible
         && !returnable_items.is_empty()
         && user.can(OrderPolicy::record_return, &order).await?;
 

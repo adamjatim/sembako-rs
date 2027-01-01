@@ -1,5 +1,5 @@
 use app::models::{
-    MovementType, Order, OrderItem, OrderStatus, Product, Return, StockMovement, User,
+    MovementType, Order, OrderItem, OrderStatus, OrderType, Product, Return, StockMovement, User,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -133,6 +133,131 @@ async fn kasir_can_record_return_to_gudang_without_exceeding_purchased_quantity(
 
     assert_eq!(Return::query().filter(Return::order_id.eq(order.id)).count().await?, 1);
     assert_eq!(Product::find_or_fail(product.id).await?.stock_gudang, 12);
+
+    Ok(())
+}
+
+
+#[laravel::test]
+async fn returns_require_a_valid_order_type_and_settled_status(
+    app: Application,
+) -> laravel::Result<()> {
+    let kasir = User::factory().kasir().create().await?;
+    let member = User::factory().member().create().await?;
+    let courier = User::factory().kurir().create().await?;
+    let product = Product::factory().with_gudang(0).with_etalase(10).create().await?;
+
+    let pos_delivered = create!(Order::factory() {
+        user: &kasir,
+        order_type: OrderType::Pos,
+        status: OrderStatus::Delivered,
+    })
+    .await?;
+    create!(OrderItem::factory() {
+        order: &pos_delivered,
+        product: &product,
+        product_name: &product.name,
+        quantity: 2,
+        price: 25_000,
+        subtotal: 50_000,
+    })
+    .await?;
+
+    let online_completed = create!(Order::factory() {
+        user: &member,
+        order_type: OrderType::Online,
+        status: OrderStatus::Completed,
+    })
+    .await?;
+    create!(OrderItem::factory() {
+        order: &online_completed,
+        product: &product,
+        product_name: &product.name,
+        quantity: 2,
+        price: 25_000,
+        subtotal: 50_000,
+    })
+    .await?;
+
+    let online_delivered = create!(Order::factory().delivered(&courier) {
+        user: &member,
+    })
+    .await?;
+    create!(OrderItem::factory() {
+        order: &online_delivered,
+        product: &product,
+        product_name: &product.name,
+        quantity: 2,
+        price: 25_000,
+        subtotal: 50_000,
+    })
+    .await?;
+
+    for order in [&pos_delivered, &online_completed] {
+        app.post("/admin/returns")
+            .acting_as(&kasir)
+            .from(format!("/pesanan/{}", order.id))
+            .form([
+                ("order_id", order.id.to_string().as_str()),
+                ("product_id", product.id.to_string().as_str()),
+                ("quantity", "1"),
+                ("reason", "Barang dikembalikan"),
+            ])
+            .await
+            .assert_redirect_back_with_errors(&["quantity"]);
+    }
+
+    app.post("/admin/returns")
+        .acting_as(&kasir)
+        .from(format!("/pesanan/{}", online_delivered.id))
+        .form([
+            ("order_id", online_delivered.id.to_string().as_str()),
+            ("product_id", product.id.to_string().as_str()),
+            ("quantity", "1"),
+            ("reason", "Barang dikembalikan"),
+        ])
+        .await
+        .assert_redirect_back();
+
+    assert_eq!(Return::query().count().await?, 1);
+    assert_eq!(Product::find_or_fail(product.id).await?.stock_gudang, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn returns_reject_zero_and_negative_quantities(
+    app: Application,
+) -> laravel::Result<()> {
+    let kasir = User::factory().kasir().create().await?;
+    let product = Product::factory().with_gudang(0).create().await?;
+    let order = create!(Order::factory() { user: &kasir }).await?;
+    create!(OrderItem::factory() {
+        order: &order,
+        product: &product,
+        product_name: &product.name,
+        quantity: 3,
+        price: 25_000,
+        subtotal: 75_000,
+    })
+    .await?;
+
+    for quantity in ["0", "-1"] {
+        app.post("/admin/returns")
+            .acting_as(&kasir)
+            .from(format!("/pesanan/{}", order.id))
+            .form([
+                ("order_id", order.id.to_string().as_str()),
+                ("product_id", product.id.to_string().as_str()),
+                ("quantity", quantity),
+                ("reason", "Barang rusak"),
+            ])
+            .await
+            .assert_redirect_back_with_errors(&["quantity"]);
+    }
+
+    assert_eq!(Return::query().count().await?, 0);
+    assert_eq!(Product::find_or_fail(product.id).await?.stock_gudang, 0);
 
     Ok(())
 }

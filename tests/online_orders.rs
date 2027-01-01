@@ -1,4 +1,4 @@
-use app::models::{Order, OrderStatus, OrderType, Product, User};
+use app::models::{Order, OrderStatus, OrderType, Product, StockMovement, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -131,6 +131,68 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(
     let delivered = Order::find_or_fail(order.id).await?;
     assert_eq!(delivered.status, OrderStatus::Delivered);
     assert!(delivered.delivered_at.is_some());
+
+    Ok(())
+}
+
+
+#[laravel::test]
+async fn duplicate_cart_lines_are_aggregated_before_stock_validation(
+    app: Application,
+) -> laravel::Result<()> {
+    let member = User::factory().member().create().await?;
+    let product = Product::factory().with_etalase(5).create().await?;
+
+    app.post("/pesanan/checkout")
+        .acting_as(&member)
+        .from("/keranjang")
+        .with_session(json!({
+            "online_cart": [
+                { "product_id": product.id, "quantity": 4 },
+                { "product_id": product.id, "quantity": 4 }
+            ]
+        }))
+        .form([
+            ("address", "Jl. Sudirman No. 12"),
+            ("phone", "08123456789"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["cart"]);
+
+    assert_eq!(Order::query().count().await?, 0);
+    assert_eq!(Product::find_or_fail(product.id).await?.stock_etalase, 5);
+    assert_eq!(StockMovement::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn checkout_rejects_subtotal_overflow_without_writing_order(
+    app: Application,
+) -> laravel::Result<()> {
+    let member = User::factory().member().create().await?;
+    let product = create!(Product::factory() {
+        price: i64::MAX,
+        member_discount: 0,
+        stock_etalase: 2,
+    })
+    .await?;
+
+    app.post("/pesanan/checkout")
+        .acting_as(&member)
+        .from("/keranjang")
+        .with_session(json!({
+            "online_cart": [{ "product_id": product.id, "quantity": 2 }]
+        }))
+        .form([
+            ("address", "Jl. Sudirman No. 12"),
+            ("phone", "08123456789"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["cart"]);
+
+    assert_eq!(Order::query().count().await?, 0);
+    assert_eq!(Product::find_or_fail(product.id).await?.stock_etalase, 2);
 
     Ok(())
 }

@@ -10,6 +10,10 @@ pub async fn receive_to_gudang(
     quantity: i64,
     note: Option<String>,
 ) -> laravel::Result<Product> {
+    if quantity <= 0 {
+        invalid!(quantity => "Jumlah barang masuk harus lebih dari nol.");
+    }
+
     db::transaction_with_attempts(3, async |_tx| {
         let Some(mut product) = Product::query()
             .filter(Product::id.eq(product_id))
@@ -19,6 +23,10 @@ pub async fn receive_to_gudang(
         else {
             laravel::abort!(404, "Produk tidak ditemukan.");
         };
+
+        if product.stock_gudang.checked_add(quantity).is_none() {
+            invalid!(quantity => "Stok gudang melampaui batas kapasitas integer.");
+        }
 
         update!(product {
             stock_gudang += quantity,
@@ -48,6 +56,10 @@ pub async fn move_to_etalase(
     quantity: i64,
     note: Option<String>,
 ) -> laravel::Result<Product> {
+    if quantity <= 0 {
+        invalid!(quantity => "Jumlah pemindahan harus lebih dari nol.");
+    }
+
     db::transaction_with_attempts(3, async |_tx| {
         let Some(mut product) = Product::query()
             .filter(Product::id.eq(product_id))
@@ -60,6 +72,9 @@ pub async fn move_to_etalase(
 
         if product.stock_gudang < quantity {
             invalid!(quantity => format!("Stok gudang hanya tersisa {} unit.", product.stock_gudang));
+        }
+        if product.stock_etalase.checked_add(quantity).is_none() {
+            invalid!(quantity => "Stok etalase melampaui batas kapasitas integer.");
         }
 
         update!(product {
@@ -91,6 +106,10 @@ pub async fn adjust_etalase(
     quantity: i64,
     note: Option<String>,
 ) -> laravel::Result<Product> {
+    if quantity <= 0 {
+        invalid!(quantity => "Jumlah penyesuaian harus lebih dari nol.");
+    }
+
     db::transaction_with_attempts(3, async |_tx| {
         let Some(mut product) = Product::query()
             .filter(Product::id.eq(product_id))
