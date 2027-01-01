@@ -245,7 +245,7 @@ Uji sebagai admin/editor dan pastikan guest maupun member biasa tidak dapat memb
 - **Validation type missing authorization** — tambahkan `#[validate(authenticated)]` atau kebijakan yang sesuai.
 - **Form POST ditolak CSRF** — tambahkan `csrf_field()`.
 - **Field yang tidak boleh diedit ikut terisi** — fill struct harus hanya memuat kolom yang boleh diubah.
-- **Method model tidak ditemukan** — gunakan `create!`, `update!`, dan `delete()` sesuai API model v0.5.0.
+- **Method model tidak ditemukan** — gunakan `create!`, `update!`, dan `delete()` sesuai API model Laravel for Rust v0.7.
 
 ## ✅ Ringkasan Bab 8
 
