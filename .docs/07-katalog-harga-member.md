@@ -4,6 +4,8 @@
 
 ---
 
+> **Catatan keselarasan repository:** bab ini memuat materi tutorial dari tahap pengembangan sebelumnya. Untuk source path dan aturan bisnis yang benar-benar aktif saat ini, gunakan [Referensi Implementasi Aktual](./IMPLEMENTASI-AKTUAL.md). Apabila snippet lama berbeda dengan source code, ikuti referensi aktual tersebut.
+
 ## 🎯 Konteks
 
 Semua pengunjung saat ini melihat harga normal. Toko grosir ingin memberi harga khusus kepada pelanggan yang sudah memiliki akun. Bab ini menambahkan `member_price` dan halaman detail produk.
