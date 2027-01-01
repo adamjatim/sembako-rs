@@ -4,6 +4,8 @@
 
 ---
 
+> **Catatan keselarasan repository:** bab ini memuat materi tutorial dari tahap pengembangan sebelumnya. Untuk source path dan aturan bisnis yang benar-benar aktif saat ini, gunakan [Referensi Implementasi Aktual](./IMPLEMENTASI-AKTUAL.md). Apabila snippet lama berbeda dengan source code, ikuti referensi aktual tersebut.
+
 ## 🎯 Konteks
 
 Bab sebelumnya sudah mencatat transaksi POS, pesanan online, dan pergerakan stok. Bab ini mengubah data tersebut menjadi informasi untuk pengambilan keputusan: pendapatan, jumlah order, produk terlaris, nilai persediaan, dan stok yang perlu diisi ulang.
