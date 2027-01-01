@@ -7,8 +7,7 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    MovementType, Order, OrderItem, OrderPolicy, OrderStatus, OrderType, Product, Return,
-    StockMovement, User, UserRole,
+    MovementType, Order, OrderItem, OrderPolicy, OrderStatus, OrderType, Product, Return, StockMovement, User, UserRole,
 };
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -24,9 +23,18 @@ mod tests {
     #[test]
     fn normalize_cart_merges_duplicate_product_ids_and_sorts_them() {
         let cart = [
-            CartItem { product_id: 9, quantity: 2 },
-            CartItem { product_id: 4, quantity: 1 },
-            CartItem { product_id: 9, quantity: 3 },
+            CartItem {
+                product_id: 9,
+                quantity: 2,
+            },
+            CartItem {
+                product_id: 4,
+                quantity: 1,
+            },
+            CartItem {
+                product_id: 9,
+                quantity: 3,
+            },
         ];
 
         let normalized = normalize_cart(&cart).expect("valid cart should normalize");
@@ -40,8 +48,14 @@ mod tests {
 
     #[test]
     fn normalize_cart_rejects_non_positive_values() {
-        let zero_quantity = [CartItem { product_id: 1, quantity: 0 }];
-        let negative_product = [CartItem { product_id: -1, quantity: 1 }];
+        let zero_quantity = [CartItem {
+            product_id: 1,
+            quantity: 0,
+        }];
+        let negative_product = [CartItem {
+            product_id: -1,
+            quantity: 1,
+        }];
 
         assert!(normalize_cart(&zero_quantity).is_err());
         assert!(normalize_cart(&negative_product).is_err());
@@ -50,8 +64,14 @@ mod tests {
     #[test]
     fn normalize_cart_rejects_quantity_overflow() {
         let cart = [
-            CartItem { product_id: 7, quantity: i64::MAX },
-            CartItem { product_id: 7, quantity: 1 },
+            CartItem {
+                product_id: 7,
+                quantity: i64::MAX,
+            },
+            CartItem {
+                product_id: 7,
+                quantity: 1,
+            },
         ];
 
         assert!(normalize_cart(&cart).is_err());
@@ -92,10 +112,7 @@ pub struct CartRow {
     pub subtotal: i64,
 }
 
-pub async fn build_cart_rows(
-    cart: &[CartItem],
-    member_pricing: bool,
-) -> laravel::Result<(Vec<CartRow>, i64)> {
+pub async fn build_cart_rows(cart: &[CartItem], member_pricing: bool) -> laravel::Result<(Vec<CartRow>, i64)> {
     let cart = normalize_cart(cart)?;
     if cart.is_empty() {
         return Ok((Vec::new(), 0));
@@ -152,12 +169,7 @@ pub async fn checkout_pos(user: &User, cart: &[CartItem]) -> laravel::Result<Ord
     checkout(user, cart, OrderType::Pos, None, None).await
 }
 
-pub async fn checkout_online(
-    user: &User,
-    cart: &[CartItem],
-    address: &str,
-    phone: &str,
-) -> laravel::Result<Order> {
+pub async fn checkout_online(user: &User, cart: &[CartItem], address: &str, phone: &str) -> laravel::Result<Order> {
     checkout(user, cart, OrderType::Online, Some(address), Some(phone)).await
 }
 
@@ -472,8 +484,7 @@ pub async fn record_return(
 
         let return_eligible = matches!(
             (order.order_type, order.status),
-            (OrderType::Pos, OrderStatus::Completed)
-                | (OrderType::Online, OrderStatus::Delivered)
+            (OrderType::Pos, OrderStatus::Completed) | (OrderType::Online, OrderStatus::Delivered)
         );
         if !return_eligible {
             invalid!(quantity => "Hanya order POS completed atau online delivered yang dapat diretur.");

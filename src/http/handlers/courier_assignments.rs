@@ -10,10 +10,7 @@ pub struct AssignCourierInput {
     pub courier_id: i64,
 }
 
-pub async fn store(
-    order: Order,
-    Valid(input): Valid<AssignCourierInput>,
-) -> laravel::Result<Redirect> {
+pub async fn store(order: Order, Valid(input): Valid<AssignCourierInput>) -> laravel::Result<Redirect> {
     orders::assign_courier(order.id, input.courier_id).await?;
 
     Ok(Redirect::back().with("status", "Kurir berhasil ditugaskan untuk pesanan ini."))

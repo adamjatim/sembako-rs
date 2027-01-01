@@ -64,11 +64,7 @@ pub async fn index(Query(filters): Query<ProductFilters>) -> laravel::Result<Vie
         query = query.filter(Product::category.eq(category));
     }
 
-    let products = query
-        .paginate(12)
-        .await?
-        .appends(&filters)
-        .map(CatalogItem::from);
+    let products = query.paginate(12).await?.appends(&filters).map(CatalogItem::from);
 
     let categories: Vec<String> = Product::query()
         .filter(Product::published_at.is_not_null())

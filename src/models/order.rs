@@ -53,9 +53,7 @@ pub struct Order {
 
 impl Order {
     pub fn display_number(&self) -> String {
-        self.order_number
-            .clone()
-            .unwrap_or_else(|| format!("#{}", self.id))
+        self.order_number.clone().unwrap_or_else(|| format!("#{}", self.id))
     }
 
     pub fn is_online(&self) -> bool {
@@ -95,18 +93,15 @@ impl OrderPolicy {
     }
 
     pub fn mark_shipping(user: &User, order: &Order) -> bool {
-        user.role == UserRole::Admin
-            || (user.role == UserRole::Kurir && order.courier_id == Some(user.id))
+        user.role == UserRole::Admin || (user.role == UserRole::Kurir && order.courier_id == Some(user.id))
     }
 
     pub fn mark_delivered(user: &User, order: &Order) -> bool {
-        user.role == UserRole::Admin
-            || (user.role == UserRole::Kurir && order.courier_id == Some(user.id))
+        user.role == UserRole::Admin || (user.role == UserRole::Kurir && order.courier_id == Some(user.id))
     }
 
     pub fn cancel(user: &User, order: &Order) -> bool {
-        user.role == UserRole::Admin
-            || (user.role == UserRole::Member && order.user_id == user.id)
+        user.role == UserRole::Admin || (user.role == UserRole::Member && order.user_id == user.id)
     }
 
     pub fn record_return(user: &User, _order: &Order) -> bool {

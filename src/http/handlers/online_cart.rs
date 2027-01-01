@@ -50,10 +50,7 @@ pub async fn show(session: Session) -> laravel::Result<View> {
     ))
 }
 
-pub async fn store(
-    session: Session,
-    Valid(input): Valid<AddOnlineCartItem>,
-) -> laravel::Result<Redirect> {
+pub async fn store(session: Session, Valid(input): Valid<AddOnlineCartItem>) -> laravel::Result<Redirect> {
     let Some(product) = Product::find(input.product_id).await? else {
         laravel::abort!(404, "Produk tidak ditemukan.");
     };
@@ -76,7 +73,10 @@ pub async fn store(
     if product.stock_etalase < next_qty {
         return Ok(redirect!(show).with(
             "error",
-            format!("Stok etalase {} hanya tersedia {} unit.", product.name, product.stock_etalase),
+            format!(
+                "Stok etalase {} hanya tersedia {} unit.",
+                product.name, product.stock_etalase
+            ),
         ));
     }
 
@@ -94,10 +94,7 @@ pub async fn store(
     Ok(redirect!(show).with("status", format!("{} ditambahkan ke keranjang.", product.name)))
 }
 
-pub async fn update(
-    session: Session,
-    Valid(input): Valid<UpdateOnlineCartItem>,
-) -> laravel::Result<Redirect> {
+pub async fn update(session: Session, Valid(input): Valid<UpdateOnlineCartItem>) -> laravel::Result<Redirect> {
     let mut cart = read_cart(&session);
 
     if input.quantity == 0 {

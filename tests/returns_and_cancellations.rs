@@ -1,13 +1,9 @@
-use app::models::{
-    MovementType, Order, OrderItem, OrderStatus, OrderType, Product, Return, StockMovement, User,
-};
+use app::models::{MovementType, Order, OrderItem, OrderStatus, OrderType, Product, Return, StockMovement, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn member_can_cancel_pending_order_once_and_restore_etalase_stock(
-    app: Application,
-) -> laravel::Result<()> {
+async fn member_can_cancel_pending_order_once_and_restore_etalase_stock(app: Application) -> laravel::Result<()> {
     let member = User::factory().member().create().await?;
     let other_member = User::factory().member().create().await?;
     let product = Product::factory().with_etalase(5).with_gudang(10).create().await?;
@@ -137,11 +133,8 @@ async fn kasir_can_record_return_to_gudang_without_exceeding_purchased_quantity(
     Ok(())
 }
 
-
 #[laravel::test]
-async fn returns_require_a_valid_order_type_and_settled_status(
-    app: Application,
-) -> laravel::Result<()> {
+async fn returns_require_a_valid_order_type_and_settled_status(app: Application) -> laravel::Result<()> {
     let kasir = User::factory().kasir().create().await?;
     let member = User::factory().member().create().await?;
     let courier = User::factory().kurir().create().await?;
@@ -226,9 +219,7 @@ async fn returns_require_a_valid_order_type_and_settled_status(
 }
 
 #[laravel::test]
-async fn returns_reject_zero_and_negative_quantities(
-    app: Application,
-) -> laravel::Result<()> {
+async fn returns_reject_zero_and_negative_quantities(app: Application) -> laravel::Result<()> {
     let kasir = User::factory().kasir().create().await?;
     let product = Product::factory().with_gudang(0).create().await?;
     let order = create!(Order::factory() { user: &kasir }).await?;

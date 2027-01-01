@@ -23,10 +23,7 @@ async fn member_checkout_uses_member_price_and_is_atomic(app: Application) -> la
                 { "product_id": scarce.id, "quantity": 3 }
             ]
         }))
-        .form([
-            ("address", "Jl. Sudirman No. 12"),
-            ("phone", "08123456789"),
-        ])
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
         .await
         .assert_redirect_back_with_errors(&["cart"]);
 
@@ -44,10 +41,7 @@ async fn member_checkout_uses_member_price_and_is_atomic(app: Application) -> la
         .post("/pesanan/checkout")
         .acting_as(&member)
         .with_cookies_from(&add)
-        .form([
-            ("address", "Jl. Sudirman No. 12"),
-            ("phone", "08123456789"),
-        ])
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
         .await;
 
     let order = Order::first_where(Order::user_id.eq(member.id))
@@ -66,9 +60,7 @@ async fn member_checkout_uses_member_price_and_is_atomic(app: Application) -> la
 }
 
 #[laravel::test]
-async fn orders_enforce_ownership_and_courier_delivery_transitions(
-    app: Application,
-) -> laravel::Result<()> {
+async fn orders_enforce_ownership_and_courier_delivery_transitions(app: Application) -> laravel::Result<()> {
     let member_a = User::factory().member().create().await?;
     let member_b = User::factory().member().create().await?;
     let courier_a = User::factory().kurir().create().await?;
@@ -135,11 +127,8 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(
     Ok(())
 }
 
-
 #[laravel::test]
-async fn duplicate_cart_lines_are_aggregated_before_stock_validation(
-    app: Application,
-) -> laravel::Result<()> {
+async fn duplicate_cart_lines_are_aggregated_before_stock_validation(app: Application) -> laravel::Result<()> {
     let member = User::factory().member().create().await?;
     let product = Product::factory().with_etalase(5).create().await?;
 
@@ -152,10 +141,7 @@ async fn duplicate_cart_lines_are_aggregated_before_stock_validation(
                 { "product_id": product.id, "quantity": 4 }
             ]
         }))
-        .form([
-            ("address", "Jl. Sudirman No. 12"),
-            ("phone", "08123456789"),
-        ])
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
         .await
         .assert_redirect_back_with_errors(&["cart"]);
 
@@ -167,9 +153,7 @@ async fn duplicate_cart_lines_are_aggregated_before_stock_validation(
 }
 
 #[laravel::test]
-async fn checkout_rejects_subtotal_overflow_without_writing_order(
-    app: Application,
-) -> laravel::Result<()> {
+async fn checkout_rejects_subtotal_overflow_without_writing_order(app: Application) -> laravel::Result<()> {
     let member = User::factory().member().create().await?;
     let product = create!(Product::factory() {
         price: i64::MAX,
@@ -184,10 +168,7 @@ async fn checkout_rejects_subtotal_overflow_without_writing_order(
         .with_session(json!({
             "online_cart": [{ "product_id": product.id, "quantity": 2 }]
         }))
-        .form([
-            ("address", "Jl. Sudirman No. 12"),
-            ("phone", "08123456789"),
-        ])
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
         .await
         .assert_redirect_back_with_errors(&["cart"]);
 

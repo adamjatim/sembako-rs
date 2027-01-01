@@ -21,9 +21,7 @@ async fn authorization_matrix_for_kasir_pos(app: Application) -> laravel::Result
 }
 
 #[laravel::test]
-async fn pos_checkout_is_atomic_when_second_item_exceeds_etalase_stock(
-    app: Application,
-) -> laravel::Result<()> {
+async fn pos_checkout_is_atomic_when_second_item_exceeds_etalase_stock(app: Application) -> laravel::Result<()> {
     let kasir = User::factory().kasir().create().await?;
     let first = Product::factory().with_etalase(10).with_gudang(20).create().await?;
     let second = Product::factory().with_etalase(1).with_gudang(20).create().await?;

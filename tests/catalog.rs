@@ -8,9 +8,7 @@ async fn root_redirects_to_catalog(app: Application) {
 }
 
 #[laravel::test]
-async fn catalog_shows_published_products_and_member_pricing(
-    app: Application,
-) -> laravel::Result<()> {
+async fn catalog_shows_published_products_and_member_pricing(app: Application) -> laravel::Result<()> {
     let beras = create!(Product::factory() {
         sku: "BRS-TEST",
         name: "Beras Pandan Wangi",
@@ -47,9 +45,7 @@ async fn catalog_shows_published_products_and_member_pricing(
         .assert_see("15 unit")
         .assert_dont_see("40 unit");
 
-    app.get(format!("/katalog/{}", draft.id))
-        .await
-        .assert_not_found();
+    app.get(format!("/katalog/{}", draft.id)).await.assert_not_found();
 
     Ok(())
 }

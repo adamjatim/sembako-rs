@@ -41,8 +41,7 @@ pub async fn index(store: Section<Store>) -> laravel::Result<View> {
     let week = reports::sales_summary(week_start, week_end).await?;
     let month = reports::sales_summary(month_start, month_end).await?;
     let top_products = reports::top_products(week_start, week_end, 10).await?;
-    let critical_stock_count =
-        reports::critical_stock_count(store.critical_stock_threshold).await?;
+    let critical_stock_count = reports::critical_stock_count(store.critical_stock_threshold).await?;
 
     Ok(view(
         "manager.index",
@@ -58,10 +57,7 @@ pub async fn index(store: Section<Store>) -> laravel::Result<View> {
     ))
 }
 
-pub async fn sales(
-    store: Section<Store>,
-    Query(filters): Query<PeriodFilter>,
-) -> laravel::Result<View> {
+pub async fn sales(store: Section<Store>, Query(filters): Query<PeriodFilter>) -> laravel::Result<View> {
     let (start_at, end_at) = range_for_period(&store.timezone, &filters.period)?;
     let summary = reports::sales_summary(start_at, end_at).await?;
     let orders = reports::recent_settled_orders(start_at, end_at, 50).await?;
@@ -77,10 +73,7 @@ pub async fn sales(
     ))
 }
 
-pub async fn top_products(
-    store: Section<Store>,
-    Query(filters): Query<PeriodFilter>,
-) -> laravel::Result<View> {
+pub async fn top_products(store: Section<Store>, Query(filters): Query<PeriodFilter>) -> laravel::Result<View> {
     let (start_at, end_at) = range_for_period(&store.timezone, &filters.period)?;
     let products = reports::top_products(start_at, end_at, 25).await?;
 
@@ -94,12 +87,8 @@ pub async fn top_products(
     ))
 }
 
-pub async fn stock(
-    store: Section<Store>,
-    Query(filters): Query<StockReportFilter>,
-) -> laravel::Result<View> {
-    let products =
-        reports::stock_overview(store.critical_stock_threshold, filters.critical_only).await?;
+pub async fn stock(store: Section<Store>, Query(filters): Query<StockReportFilter>) -> laravel::Result<View> {
+    let products = reports::stock_overview(store.critical_stock_threshold, filters.critical_only).await?;
     let critical_count = reports::critical_stock_count(store.critical_stock_threshold).await?;
 
     Ok(view(

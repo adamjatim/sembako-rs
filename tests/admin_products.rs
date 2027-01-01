@@ -9,33 +9,17 @@ async fn authorization_matrix_for_admin_products(app: Application) -> laravel::R
     let editor = User::factory().editor().create().await?;
     let admin = User::factory().admin().create().await?;
 
-    app.get("/admin/products")
-        .await
-        .assert_redirect_to("/login");
-    app.get("/admin/products")
-        .acting_as(&member)
-        .await
-        .assert_forbidden();
-    app.get("/admin/products")
-        .acting_as(&kasir)
-        .await
-        .assert_forbidden();
-    app.get("/admin/products")
-        .acting_as(&editor)
-        .await
-        .assert_ok();
-    app.get("/admin/products")
-        .acting_as(&admin)
-        .await
-        .assert_ok();
+    app.get("/admin/products").await.assert_redirect_to("/login");
+    app.get("/admin/products").acting_as(&member).await.assert_forbidden();
+    app.get("/admin/products").acting_as(&kasir).await.assert_forbidden();
+    app.get("/admin/products").acting_as(&editor).await.assert_ok();
+    app.get("/admin/products").acting_as(&admin).await.assert_ok();
 
     Ok(())
 }
 
 #[laravel::test]
-async fn editor_can_create_update_publish_and_validate_products(
-    app: Application,
-) -> laravel::Result<()> {
+async fn editor_can_create_update_publish_and_validate_products(app: Application) -> laravel::Result<()> {
     let editor = User::factory().editor().create().await?;
 
     app.post("/admin/products")
@@ -99,9 +83,7 @@ async fn editor_can_create_update_publish_and_validate_products(
 }
 
 #[laravel::test]
-async fn deleting_product_with_history_is_blocked_cleanly(
-    app: Application,
-) -> laravel::Result<()> {
+async fn deleting_product_with_history_is_blocked_cleanly(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let unused = Product::factory().create().await?;
     let used = Product::factory().create().await?;

@@ -39,7 +39,10 @@ pub async fn store(session: Session, Valid(input): Valid<AddPosCartItem>) -> lar
     if product.stock_etalase <= current_qty {
         return Ok(redirect!(pos_orders::index).with(
             "error",
-            format!("Stok etalase {} hanya tersedia {} unit.", product.name, product.stock_etalase),
+            format!(
+                "Stok etalase {} hanya tersedia {} unit.",
+                product.name, product.stock_etalase
+            ),
         ));
     }
 
@@ -57,10 +60,7 @@ pub async fn store(session: Session, Valid(input): Valid<AddPosCartItem>) -> lar
     Ok(redirect!(pos_orders::index))
 }
 
-pub async fn update(
-    session: Session,
-    Valid(input): Valid<UpdatePosCartItem>,
-) -> laravel::Result<Redirect> {
+pub async fn update(session: Session, Valid(input): Valid<UpdatePosCartItem>) -> laravel::Result<Redirect> {
     let mut cart = read_cart(&session);
 
     if input.quantity == 0 {

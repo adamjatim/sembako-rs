@@ -23,9 +23,7 @@ pub struct ProductSales {
 }
 
 pub fn today_range(timezone: &str) -> laravel::Result<(Timestamp, Timestamp)> {
-    let local_now = laravel::now()
-        .in_tz(timezone)
-        .unwrap_or_else(|_| laravel::now());
+    let local_now = laravel::now().in_tz(timezone).unwrap_or_else(|_| laravel::now());
     let start = local_now.start_of_day()?;
     let end = start.plus(1.day());
 
@@ -33,9 +31,7 @@ pub fn today_range(timezone: &str) -> laravel::Result<(Timestamp, Timestamp)> {
 }
 
 pub fn rolling_days_range(timezone: &str, days: i64) -> laravel::Result<(Timestamp, Timestamp)> {
-    let local_now = laravel::now()
-        .in_tz(timezone)
-        .unwrap_or_else(|_| laravel::now());
+    let local_now = laravel::now().in_tz(timezone).unwrap_or_else(|_| laravel::now());
     let end = local_now.start_of_day()?.plus(1.day());
     let start = end.minus(days.days());
 
@@ -43,19 +39,14 @@ pub fn rolling_days_range(timezone: &str, days: i64) -> laravel::Result<(Timesta
 }
 
 pub fn month_range(timezone: &str) -> laravel::Result<(Timestamp, Timestamp)> {
-    let local_now = laravel::now()
-        .in_tz(timezone)
-        .unwrap_or_else(|_| laravel::now());
+    let local_now = laravel::now().in_tz(timezone).unwrap_or_else(|_| laravel::now());
     let start = local_now.first_of_month()?.start_of_day()?;
     let end = local_now.start_of_day()?.plus(1.day());
 
     Ok((start.timestamp(), end.timestamp()))
 }
 
-pub async fn sales_summary(
-    start_at: Timestamp,
-    end_at: Timestamp,
-) -> laravel::Result<SalesSummary> {
+pub async fn sales_summary(start_at: Timestamp, end_at: Timestamp) -> laravel::Result<SalesSummary> {
     let pos = db::table("orders").filter(
         col("order_type").eq("pos")
             & col("status").eq("completed")
@@ -86,11 +77,7 @@ pub async fn sales_summary(
     })
 }
 
-pub async fn top_products(
-    start_at: Timestamp,
-    end_at: Timestamp,
-    limit: u64,
-) -> laravel::Result<Vec<ProductSales>> {
+pub async fn top_products(start_at: Timestamp, end_at: Timestamp, limit: u64) -> laravel::Result<Vec<ProductSales>> {
     db::table("order_items as oi")
         .join("orders as o", col("o.id").eq(col("oi.order_id")))
         .filter(
@@ -112,11 +99,7 @@ pub async fn top_products(
         .await
 }
 
-pub async fn recent_settled_orders(
-    start_at: Timestamp,
-    end_at: Timestamp,
-    limit: u64,
-) -> laravel::Result<Vec<Order>> {
+pub async fn recent_settled_orders(start_at: Timestamp, end_at: Timestamp, limit: u64) -> laravel::Result<Vec<Order>> {
     Order::query()
         .filter(
             (col("order_type").eq("pos") & col("status").eq("completed"))

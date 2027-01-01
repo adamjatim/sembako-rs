@@ -4,9 +4,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn manager_reports_enforce_roles_and_aggregate_settled_orders(
-    app: Application,
-) -> laravel::Result<()> {
+async fn manager_reports_enforce_roles_and_aggregate_settled_orders(app: Application) -> laravel::Result<()> {
     let member = User::factory().member().create().await?;
     let manajer = User::factory().manajer().create().await?;
     let courier = User::factory().kurir().create().await?;
