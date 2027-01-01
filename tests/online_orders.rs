@@ -68,6 +68,7 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(app: Applicat
     let admin = User::factory().admin().create().await?;
 
     let order = create!(Order::factory().online() { user: &member_a }).await?;
+    let referer = format!("/pesanan/{}", order.id);
 
     app.get(format!("/pesanan/{}", order.id))
         .acting_as(&member_b)
@@ -87,7 +88,7 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(app: Applicat
 
     app.post(format!("/admin/pesanan/{}/kurir", order.id))
         .acting_as(&admin)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .form([("courier_id", courier_a.id.to_string().as_str())])
         .await
         .assert_redirect_back();
@@ -100,13 +101,13 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(app: Applicat
     // Tidak bisa langsung delivered sebelum shipping
     app.post(format!("/kurir/pesanan/{}/delivered", order.id))
         .acting_as(&courier_a)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .await
         .assert_redirect_back_with_errors(&["status"]);
 
     app.post(format!("/kurir/pesanan/{}/shipping", order.id))
         .acting_as(&courier_a)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .await
         .assert_redirect_back();
 
@@ -116,7 +117,7 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(app: Applicat
 
     app.post(format!("/kurir/pesanan/{}/delivered", order.id))
         .acting_as(&courier_a)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .await
         .assert_redirect_back();
 
