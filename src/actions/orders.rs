@@ -16,7 +16,6 @@ pub struct CartItem {
     pub quantity: i64,
 }
 
-
 fn normalize_cart(cart: &[CartItem]) -> laravel::Result<Vec<CartItem>> {
     let mut quantities = BTreeMap::<i64, i64>::new();
 
