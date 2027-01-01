@@ -32,7 +32,7 @@ async fn member_can_cancel_pending_order_once_and_restore_etalase_stock(app: App
 
     app.post(format!("/pesanan/{}/cancel", order.id))
         .acting_as(&member)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&format!("/pesanan/{}", order.id))
         .form([("reason", "Salah alamat")])
         .await
         .assert_redirect_back();
@@ -45,7 +45,7 @@ async fn member_can_cancel_pending_order_once_and_restore_etalase_stock(app: App
     // Pembatalan kedua ditolak dan tidak menggandakan stok
     app.post(format!("/pesanan/{}/cancel", order.id))
         .acting_as(&member)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&format!("/pesanan/{}", order.id))
         .form([("reason", "Ulangi")])
         .await
         .assert_redirect_back_with_errors(&["reason"]);
@@ -100,7 +100,7 @@ async fn kasir_can_record_return_to_gudang_without_exceeding_purchased_quantity(
 
     app.post("/admin/returns")
         .acting_as(&kasir)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&format!("/pesanan/{}", order.id))
         .form([
             ("order_id", order.id.to_string().as_str()),
             ("product_id", product.id.to_string().as_str()),
@@ -117,7 +117,7 @@ async fn kasir_can_record_return_to_gudang_without_exceeding_purchased_quantity(
     // Total pembelian 3, sudah diretur 2 -> retur 2 lagi harus ditolak
     app.post("/admin/returns")
         .acting_as(&kasir)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&format!("/pesanan/{}", order.id))
         .form([
             ("order_id", order.id.to_string().as_str()),
             ("product_id", product.id.to_string().as_str()),
@@ -189,7 +189,7 @@ async fn returns_require_a_valid_order_type_and_settled_status(app: Application)
     for order in [&pos_delivered, &online_completed] {
         app.post("/admin/returns")
             .acting_as(&kasir)
-            .from(format!("/pesanan/{}", order.id))
+            .from(&format!("/pesanan/{}", order.id))
             .form([
                 ("order_id", order.id.to_string().as_str()),
                 ("product_id", product.id.to_string().as_str()),
@@ -202,7 +202,7 @@ async fn returns_require_a_valid_order_type_and_settled_status(app: Application)
 
     app.post("/admin/returns")
         .acting_as(&kasir)
-        .from(format!("/pesanan/{}", online_delivered.id))
+        .from(&format!("/pesanan/{}", online_delivered.id))
         .form([
             ("order_id", online_delivered.id.to_string().as_str()),
             ("product_id", product.id.to_string().as_str()),
@@ -236,7 +236,7 @@ async fn returns_reject_zero_and_negative_quantities(app: Application) -> larave
     for quantity in ["0", "-1"] {
         app.post("/admin/returns")
             .acting_as(&kasir)
-            .from(format!("/pesanan/{}", order.id))
+            .from(&format!("/pesanan/{}", order.id))
             .form([
                 ("order_id", order.id.to_string().as_str()),
                 ("product_id", product.id.to_string().as_str()),
