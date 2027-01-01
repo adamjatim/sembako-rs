@@ -8,7 +8,7 @@
 
 Katalog sudah dapat dilihat siapa saja. Sekarang kita membedakan pengunjung yang belum login dengan pelanggan yang memiliki akun.
 
-Laravel Rust v0.5.0 sudah menyediakan model `User`, migration tabel `users`, dan session guard pada skeleton. Jadi, **jangan membuat tabel users kedua**. Kita akan memakai fondasi tersebut untuk menambahkan halaman register, login, dan logout.
+Laravel for Rust v0.7 sudah menyediakan model `User`, migration tabel `users`, dan session guard pada skeleton. Jadi, **jangan membuat tabel users kedua**. Kita akan memakai fondasi tersebut untuk menambahkan halaman register, login, dan logout.
 
 ## 🧱 Model User Bawaan
 
