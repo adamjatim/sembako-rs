@@ -140,7 +140,7 @@ Untuk pagination, gunakan helper route dan keyword arguments agar parameter quer
 </nav>
 ~~~
 
-Perlu diingat: pemeriksaan `products | length == 12` hanya perkiraan bahwa mungkin masih ada halaman berikutnya. Jika jumlah hasil tepat kelipatan 12, tautan berikutnya dapat menuju halaman kosong. Untuk pagination yang akurat, gunakan fasilitas pagination framework yang dibahas di dokumentasi query v0.5.0.
+Perlu diingat: pemeriksaan `products | length == 12` hanya perkiraan bahwa mungkin masih ada halaman berikutnya. Jika jumlah hasil tepat kelipatan 12, tautan berikutnya dapat menuju halaman kosong. Untuk pagination yang akurat, gunakan paginator framework seperti pada handler katalog aktual: `query.paginate(12).await?.appends(&filters)`. Hindari menghitung halaman secara manual dari jumlah item.
 
 ## 🧯 Catatan Jebakan
 
