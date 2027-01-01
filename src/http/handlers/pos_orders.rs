@@ -62,10 +62,7 @@ pub async fn create(session: Session) -> laravel::Result<View> {
     ))
 }
 
-pub async fn store(
-    Authenticated(user): Authenticated<User>,
-    session: Session,
-) -> laravel::Result<Redirect> {
+pub async fn store(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Redirect> {
     let cart = read_cart(&session);
     if cart.is_empty() {
         return Ok(redirect!(index).with("error", "Keranjang kasir masih kosong."));

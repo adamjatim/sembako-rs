@@ -4,6 +4,8 @@
 
 ---
 
+> **Catatan keselarasan repository:** bab ini memuat materi tutorial dari tahap pengembangan sebelumnya. Untuk source path dan aturan bisnis yang benar-benar aktif saat ini, gunakan [Referensi Implementasi Aktual](./IMPLEMENTASI-AKTUAL.md). Apabila snippet lama berbeda dengan source code, ikuti referensi aktual tersebut.
+
 ## 🎯 Konteks
 
 Bab ini membangun penjualan langsung melalui halaman kasir. Kasir memilih produk, menyusun keranjang, melihat total, menyimpan transaksi, lalu membuka struk.

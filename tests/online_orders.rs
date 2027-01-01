@@ -1,4 +1,4 @@
-use app::models::{Order, OrderStatus, OrderType, Product, User};
+use app::models::{Order, OrderStatus, OrderType, Product, StockMovement, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -23,10 +23,7 @@ async fn member_checkout_uses_member_price_and_is_atomic(app: Application) -> la
                 { "product_id": scarce.id, "quantity": 3 }
             ]
         }))
-        .form([
-            ("address", "Jl. Sudirman No. 12"),
-            ("phone", "08123456789"),
-        ])
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
         .await
         .assert_redirect_back_with_errors(&["cart"]);
 
@@ -44,10 +41,7 @@ async fn member_checkout_uses_member_price_and_is_atomic(app: Application) -> la
         .post("/pesanan/checkout")
         .acting_as(&member)
         .with_cookies_from(&add)
-        .form([
-            ("address", "Jl. Sudirman No. 12"),
-            ("phone", "08123456789"),
-        ])
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
         .await;
 
     let order = Order::first_where(Order::user_id.eq(member.id))
@@ -66,9 +60,7 @@ async fn member_checkout_uses_member_price_and_is_atomic(app: Application) -> la
 }
 
 #[laravel::test]
-async fn orders_enforce_ownership_and_courier_delivery_transitions(
-    app: Application,
-) -> laravel::Result<()> {
+async fn orders_enforce_ownership_and_courier_delivery_transitions(app: Application) -> laravel::Result<()> {
     let member_a = User::factory().member().create().await?;
     let member_b = User::factory().member().create().await?;
     let courier_a = User::factory().kurir().create().await?;
@@ -76,6 +68,7 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(
     let admin = User::factory().admin().create().await?;
 
     let order = create!(Order::factory().online() { user: &member_a }).await?;
+    let referer = format!("/pesanan/{}", order.id);
 
     app.get(format!("/pesanan/{}", order.id))
         .acting_as(&member_b)
@@ -95,7 +88,7 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(
 
     app.post(format!("/admin/pesanan/{}/kurir", order.id))
         .acting_as(&admin)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .form([("courier_id", courier_a.id.to_string().as_str())])
         .await
         .assert_redirect_back();
@@ -108,13 +101,13 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(
     // Tidak bisa langsung delivered sebelum shipping
     app.post(format!("/kurir/pesanan/{}/delivered", order.id))
         .acting_as(&courier_a)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .await
         .assert_redirect_back_with_errors(&["status"]);
 
     app.post(format!("/kurir/pesanan/{}/shipping", order.id))
         .acting_as(&courier_a)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .await
         .assert_redirect_back();
 
@@ -124,13 +117,64 @@ async fn orders_enforce_ownership_and_courier_delivery_transitions(
 
     app.post(format!("/kurir/pesanan/{}/delivered", order.id))
         .acting_as(&courier_a)
-        .from(format!("/pesanan/{}", order.id))
+        .from(&referer)
         .await
         .assert_redirect_back();
 
     let delivered = Order::find_or_fail(order.id).await?;
     assert_eq!(delivered.status, OrderStatus::Delivered);
     assert!(delivered.delivered_at.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn duplicate_cart_lines_are_aggregated_before_stock_validation(app: Application) -> laravel::Result<()> {
+    let member = User::factory().member().create().await?;
+    let product = Product::factory().with_etalase(5).create().await?;
+
+    app.post("/pesanan/checkout")
+        .acting_as(&member)
+        .from("/keranjang")
+        .with_session(json!({
+            "online_cart": [
+                { "product_id": product.id, "quantity": 4 },
+                { "product_id": product.id, "quantity": 4 }
+            ]
+        }))
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
+        .await
+        .assert_redirect_back_with_errors(&["cart"]);
+
+    assert_eq!(Order::query().count().await?, 0);
+    assert_eq!(Product::find_or_fail(product.id).await?.stock_etalase, 5);
+    assert_eq!(StockMovement::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn checkout_rejects_subtotal_overflow_without_writing_order(app: Application) -> laravel::Result<()> {
+    let member = User::factory().member().create().await?;
+    let product = create!(Product::factory() {
+        price: i64::MAX,
+        member_discount: 0,
+        stock_etalase: 2,
+    })
+    .await?;
+
+    app.post("/pesanan/checkout")
+        .acting_as(&member)
+        .from("/keranjang")
+        .with_session(json!({
+            "online_cart": [{ "product_id": product.id, "quantity": 2 }]
+        }))
+        .form([("address", "Jl. Sudirman No. 12"), ("phone", "08123456789")])
+        .await
+        .assert_redirect_back_with_errors(&["cart"]);
+
+    assert_eq!(Order::query().count().await?, 0);
+    assert_eq!(Product::find_or_fail(product.id).await?.stock_etalase, 2);
 
     Ok(())
 }

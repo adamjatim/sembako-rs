@@ -57,9 +57,7 @@ async fn invalid_login_fails_validation(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn guests_are_redirected_to_login_and_authenticated_users_to_dashboard(
-    app: Application,
-) -> laravel::Result<()> {
+async fn guests_are_redirected_to_login_and_authenticated_users_to_dashboard(app: Application) -> laravel::Result<()> {
     app.get("/dashboard").await.assert_redirect_to("/login");
     app.get("/pesanan").await.assert_redirect_to("/login");
 

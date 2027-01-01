@@ -94,10 +94,7 @@ pub async fn store(Valid(input): Valid<StoreProduct>) -> laravel::Result<Redirec
     Ok(redirect!(index).with("status", "Produk baru berhasil disimpan sebagai draft."))
 }
 
-pub async fn edit(
-    Authenticated(user): Authenticated<User>,
-    product: Product,
-) -> laravel::Result<View> {
+pub async fn edit(Authenticated(user): Authenticated<User>, product: Product) -> laravel::Result<View> {
     user.authorize(ProductPolicy::update, &product).await?;
 
     Ok(view(
@@ -109,10 +106,7 @@ pub async fn edit(
     ))
 }
 
-pub async fn update(
-    mut product: Product,
-    Valid(input): Valid<UpdateProduct>,
-) -> laravel::Result<Redirect> {
+pub async fn update(mut product: Product, Valid(input): Valid<UpdateProduct>) -> laravel::Result<Redirect> {
     if input.member_discount >= input.price {
         invalid!(member_discount => "Potongan member harus lebih kecil dari harga normal.");
     }
@@ -132,10 +126,7 @@ pub async fn update(
     Ok(redirect!(index).with("status", "Perubahan produk berhasil disimpan."))
 }
 
-pub async fn destroy(
-    Authenticated(user): Authenticated<User>,
-    product: Product,
-) -> laravel::Result<Redirect> {
+pub async fn destroy(Authenticated(user): Authenticated<User>, product: Product) -> laravel::Result<Redirect> {
     user.authorize(ProductPolicy::delete, &product).await?;
 
     let has_history = OrderItem::query()

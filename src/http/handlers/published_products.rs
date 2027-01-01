@@ -4,10 +4,7 @@ use laravel::prelude::*;
 
 use crate::models::{Product, ProductPolicy, User};
 
-pub async fn store(
-    Authenticated(user): Authenticated<User>,
-    mut product: Product,
-) -> laravel::Result<Redirect> {
+pub async fn store(Authenticated(user): Authenticated<User>, mut product: Product) -> laravel::Result<Redirect> {
     user.authorize(ProductPolicy::publish, &product).await?;
 
     update!(product {
@@ -18,10 +15,7 @@ pub async fn store(
     Ok(Redirect::back().with("status", "Produk dipublikasikan ke katalog."))
 }
 
-pub async fn destroy(
-    Authenticated(user): Authenticated<User>,
-    mut product: Product,
-) -> laravel::Result<Redirect> {
+pub async fn destroy(Authenticated(user): Authenticated<User>, mut product: Product) -> laravel::Result<Redirect> {
     user.authorize(ProductPolicy::publish, &product).await?;
 
     update!(product { published_at: None }).await?;

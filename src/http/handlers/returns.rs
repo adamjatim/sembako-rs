@@ -43,17 +43,7 @@ pub async fn store(
     let order = crate::models::Order::find_or_fail(input.order_id).await?;
     user.authorize(OrderPolicy::record_return, &order).await?;
 
-    orders::record_return(
-        &user,
-        input.order_id,
-        input.product_id,
-        input.quantity,
-        &input.reason,
-    )
-    .await?;
+    orders::record_return(&user, input.order_id, input.product_id, input.quantity, &input.reason).await?;
 
-    Ok(Redirect::back().with(
-        "status",
-        "Penerimaan barang retur berhasil dicatat ke stok gudang.",
-    ))
+    Ok(Redirect::back().with("status", "Penerimaan barang retur berhasil dicatat ke stok gudang."))
 }

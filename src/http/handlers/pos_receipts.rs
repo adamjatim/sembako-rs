@@ -4,10 +4,7 @@ use laravel::view::View;
 
 use crate::models::{Order, OrderItem, OrderPolicy, User};
 
-pub async fn show(
-    Authenticated(user): Authenticated<User>,
-    mut order: Order,
-) -> laravel::Result<View> {
+pub async fn show(Authenticated(user): Authenticated<User>, mut order: Order) -> laravel::Result<View> {
     user.authorize(OrderPolicy::view_receipt, &order).await?;
 
     order.load(Order::user).await?;

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use laravel::auth::Authorizable;
 use laravel::db;
@@ -7,14 +7,35 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    MovementType, Order, OrderItem, OrderPolicy, OrderStatus, OrderType, Product, Return,
-    StockMovement, User, UserRole,
+    MovementType, Order, OrderItem, OrderPolicy, OrderStatus, OrderType, Product, Return, StockMovement, User, UserRole,
 };
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct CartItem {
     pub product_id: i64,
     pub quantity: i64,
+}
+
+fn normalize_cart(cart: &[CartItem]) -> laravel::Result<Vec<CartItem>> {
+    let mut quantities = BTreeMap::<i64, i64>::new();
+
+    for item in cart {
+        if item.product_id <= 0 || item.quantity <= 0 {
+            invalid!(cart => "Produk dan jumlah pada keranjang harus valid.");
+        }
+
+        let current = quantities.get(&item.product_id).copied().unwrap_or(0);
+        let Some(quantity) = current.checked_add(item.quantity) else {
+            invalid!(cart => "Jumlah produk pada keranjang terlalu besar.");
+        };
+
+        quantities.insert(item.product_id, quantity);
+    }
+
+    Ok(quantities
+        .into_iter()
+        .map(|(product_id, quantity)| CartItem { product_id, quantity })
+        .collect())
 }
 
 #[derive(Serialize)]
@@ -29,10 +50,8 @@ pub struct CartRow {
     pub subtotal: i64,
 }
 
-pub async fn build_cart_rows(
-    cart: &[CartItem],
-    member_pricing: bool,
-) -> laravel::Result<(Vec<CartRow>, i64)> {
+pub async fn build_cart_rows(cart: &[CartItem], member_pricing: bool) -> laravel::Result<(Vec<CartRow>, i64)> {
+    let cart = normalize_cart(cart)?;
     if cart.is_empty() {
         return Ok((Vec::new(), 0));
     }
@@ -47,7 +66,7 @@ pub async fn build_cart_rows(
     let mut rows = Vec::new();
     let mut total = 0_i64;
 
-    for item in cart {
+    for item in &cart {
         let Some(product) = products.get(&item.product_id) else {
             continue;
         };
@@ -61,8 +80,13 @@ pub async fn build_cart_rows(
         } else {
             product.price
         };
-        let subtotal = price.saturating_mul(item.quantity);
-        total = total.saturating_add(subtotal);
+        let Some(subtotal) = price.checked_mul(item.quantity) else {
+            invalid!(cart => "Nilai subtotal produk melampaui batas nominal yang didukung.");
+        };
+        let Some(next_total) = total.checked_add(subtotal) else {
+            invalid!(cart => "Total keranjang melampaui batas nominal yang didukung.");
+        };
+        total = next_total;
 
         rows.push(CartRow {
             product_id: product.id,
@@ -83,12 +107,7 @@ pub async fn checkout_pos(user: &User, cart: &[CartItem]) -> laravel::Result<Ord
     checkout(user, cart, OrderType::Pos, None, None).await
 }
 
-pub async fn checkout_online(
-    user: &User,
-    cart: &[CartItem],
-    address: &str,
-    phone: &str,
-) -> laravel::Result<Order> {
+pub async fn checkout_online(user: &User, cart: &[CartItem], address: &str, phone: &str) -> laravel::Result<Order> {
     checkout(user, cart, OrderType::Online, Some(address), Some(phone)).await
 }
 
@@ -103,8 +122,7 @@ async fn checkout(
         invalid!(cart => "Keranjang masih kosong.");
     }
 
-    let mut sorted_cart = cart.to_vec();
-    sorted_cart.sort_by_key(|item| item.product_id);
+    let sorted_cart = normalize_cart(cart)?;
 
     let member_pricing = order_type == OrderType::Online;
     let initial_status = match order_type {
@@ -148,8 +166,13 @@ async fn checkout(
             } else {
                 product.price
             };
-            let subtotal = unit_price.saturating_mul(item.quantity);
-            total = total.saturating_add(subtotal);
+            let Some(subtotal) = unit_price.checked_mul(item.quantity) else {
+                invalid!(cart => "Nilai subtotal produk melampaui batas nominal yang didukung.");
+            };
+            let Some(next_total) = total.checked_add(subtotal) else {
+                invalid!(cart => "Total transaksi melampaui batas nominal yang didukung.");
+            };
+            total = next_total;
 
             lines.push((item.quantity, product, unit_price, subtotal));
         }
@@ -347,6 +370,10 @@ pub async fn cancel_order(user: &User, order_id: i64, reason: &str) -> laravel::
                 laravel::abort!(404, "Produk pesanan tidak ditemukan.");
             };
 
+            if product.stock_etalase.checked_add(item.quantity).is_none() {
+                invalid!(reason => "Stok etalase tidak dapat ditambah karena batas kapasitas integer terlampaui.");
+            }
+
             update!(product {
                 stock_etalase += item.quantity,
             })
@@ -377,6 +404,10 @@ pub async fn record_return(
     quantity: i64,
     reason: &str,
 ) -> laravel::Result<Return> {
+    if quantity <= 0 {
+        invalid!(quantity => "Jumlah retur harus lebih dari nol.");
+    }
+
     db::transaction_with_attempts(3, async |_tx| {
         let Some(order) = Order::query()
             .filter(Order::id.eq(order_id))
@@ -389,8 +420,12 @@ pub async fn record_return(
 
         user.authorize(OrderPolicy::record_return, &order).await?;
 
-        if order.status != OrderStatus::Completed && order.status != OrderStatus::Delivered {
-            invalid!(quantity => "Hanya order yang sudah selesai atau diterima yang dapat diretur.");
+        let return_eligible = matches!(
+            (order.order_type, order.status),
+            (OrderType::Pos, OrderStatus::Completed) | (OrderType::Online, OrderStatus::Delivered)
+        );
+        if !return_eligible {
+            invalid!(quantity => "Hanya order POS completed atau online delivered yang dapat diretur.");
         }
 
         let Some(order_item) = OrderItem::query()
@@ -409,7 +444,7 @@ pub async fn record_return(
             .await?
             .unwrap_or(0);
 
-        let remaining = order_item.quantity - already_returned;
+        let remaining = order_item.quantity.saturating_sub(already_returned);
         if quantity > remaining {
             invalid!(
                 quantity => format!(
@@ -427,6 +462,10 @@ pub async fn record_return(
         else {
             laravel::abort!(404, "Produk tidak ditemukan.");
         };
+
+        if product.stock_gudang.checked_add(quantity).is_none() {
+            invalid!(quantity => "Stok gudang tidak dapat ditambah karena batas kapasitas integer terlampaui.");
+        }
 
         let record = create!(Return {
             order_id: order.id,
@@ -459,4 +498,66 @@ pub async fn record_return(
         Ok(record)
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CartItem, normalize_cart};
+
+    #[test]
+    fn normalize_cart_merges_duplicate_product_ids_and_sorts_them() {
+        let cart = [
+            CartItem {
+                product_id: 9,
+                quantity: 2,
+            },
+            CartItem {
+                product_id: 4,
+                quantity: 1,
+            },
+            CartItem {
+                product_id: 9,
+                quantity: 3,
+            },
+        ];
+
+        let normalized = normalize_cart(&cart).expect("valid cart should normalize");
+
+        assert_eq!(normalized.len(), 2);
+        assert_eq!(normalized[0].product_id, 4);
+        assert_eq!(normalized[0].quantity, 1);
+        assert_eq!(normalized[1].product_id, 9);
+        assert_eq!(normalized[1].quantity, 5);
+    }
+
+    #[test]
+    fn normalize_cart_rejects_non_positive_values() {
+        let zero_quantity = [CartItem {
+            product_id: 1,
+            quantity: 0,
+        }];
+        let negative_product = [CartItem {
+            product_id: -1,
+            quantity: 1,
+        }];
+
+        assert!(normalize_cart(&zero_quantity).is_err());
+        assert!(normalize_cart(&negative_product).is_err());
+    }
+
+    #[test]
+    fn normalize_cart_rejects_quantity_overflow() {
+        let cart = [
+            CartItem {
+                product_id: 7,
+                quantity: i64::MAX,
+            },
+            CartItem {
+                product_id: 7,
+                quantity: 1,
+            },
+        ];
+
+        assert!(normalize_cart(&cart).is_err());
+    }
 }

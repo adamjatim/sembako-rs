@@ -23,9 +23,6 @@ pub async fn store(
 
     Ok(Redirect::back().with(
         "status",
-        format!(
-            "Penerimaan {} unit {} ke gudang dicatat.",
-            input.quantity, product.name
-        ),
+        format!("Penerimaan {} unit {} ke gudang dicatat.", input.quantity, product.name),
     ))
 }

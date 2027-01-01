@@ -7,9 +7,7 @@ use serde::Serialize;
 
 use crate::actions::orders::{CartItem, checkout_online};
 use crate::http::handlers::online_cart::{read_cart, write_cart};
-use crate::models::{
-    Order, OrderItem, OrderPolicy, OrderStatus, OrderType, Return, User, UserRole,
-};
+use crate::models::{Order, OrderItem, OrderPolicy, OrderStatus, OrderType, Return, User, UserRole};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -93,8 +91,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let cart = read_cart(&session);
     if cart.is_empty() {
-        return Ok(redirect!(crate::http::handlers::online_cart::show)
-            .with("error", "Keranjang belanja masih kosong."));
+        return Ok(redirect!(crate::http::handlers::online_cart::show).with("error", "Keranjang belanja masih kosong."));
     }
 
     let order = checkout_online(&user, &cart, &input.address, &input.phone).await?;
@@ -104,10 +101,7 @@ pub async fn store(
     Ok(redirect!(show, &order).with("status", "Pesanan COD berhasil dibuat."))
 }
 
-pub async fn show(
-    Authenticated(user): Authenticated<User>,
-    mut order: Order,
-) -> laravel::Result<View> {
+pub async fn show(Authenticated(user): Authenticated<User>, mut order: Order) -> laravel::Result<View> {
     user.authorize(OrderPolicy::view, &order).await?;
 
     order.load((Order::user, Order::courier)).await?;
@@ -145,10 +139,9 @@ pub async fn show(
         })
         .collect();
 
-    let can_assign_courier =
-        user.can(OrderPolicy::assign_courier, &order).await?
-            && order.is_online()
-            && order.status == OrderStatus::Pending;
+    let can_assign_courier = user.can(OrderPolicy::assign_courier, &order).await?
+        && order.is_online()
+        && order.status == OrderStatus::Pending;
 
     let couriers = if can_assign_courier {
         User::query()
@@ -161,19 +154,18 @@ pub async fn show(
     };
 
     let can_manage_delivery = order.is_online()
-        && ((order.status == OrderStatus::Pending
-            && user.can(OrderPolicy::mark_shipping, &order).await?)
-            || (order.status == OrderStatus::Shipping
-                && user.can(OrderPolicy::mark_delivered, &order).await?));
+        && ((order.status == OrderStatus::Pending && user.can(OrderPolicy::mark_shipping, &order).await?)
+            || (order.status == OrderStatus::Shipping && user.can(OrderPolicy::mark_delivered, &order).await?));
 
-    let can_cancel = order.is_online()
-        && order.status == OrderStatus::Pending
-        && user.can(OrderPolicy::cancel, &order).await?;
+    let can_cancel =
+        order.is_online() && order.status == OrderStatus::Pending && user.can(OrderPolicy::cancel, &order).await?;
 
-    let can_receive_return = (order.status == OrderStatus::Completed
-        || order.status == OrderStatus::Delivered)
-        && !returnable_items.is_empty()
-        && user.can(OrderPolicy::record_return, &order).await?;
+    let return_eligible = matches!(
+        (order.order_type, order.status),
+        (OrderType::Pos, OrderStatus::Completed) | (OrderType::Online, OrderStatus::Delivered)
+    );
+    let can_receive_return =
+        return_eligible && !returnable_items.is_empty() && user.can(OrderPolicy::record_return, &order).await?;
 
     let title = format!("Pesanan {}", order.display_number());
 

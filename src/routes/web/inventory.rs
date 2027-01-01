@@ -1,9 +1,7 @@
 use laravel::auth::Authenticate;
 use laravel::prelude::*;
 
-use crate::http::handlers::{
-    etalase, etalase_adjustments, etalase_transfers, gudang, gudang_receipts, stock_history,
-};
+use crate::http::handlers::{etalase, etalase_adjustments, etalase_transfers, gudang, gudang_receipts, stock_history};
 use crate::http::middleware::require_role;
 use crate::models::UserRole;
 

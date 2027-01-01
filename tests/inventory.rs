@@ -23,9 +23,7 @@ async fn inventory_routes_enforce_roles(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn gudang_and_etalase_stock_flows_update_balances_and_ledger(
-    app: Application,
-) -> laravel::Result<()> {
+async fn gudang_and_etalase_stock_flows_update_balances_and_ledger(app: Application) -> laravel::Result<()> {
     let gudang = User::factory().gudang().create().await?;
     let penata = User::factory().penata_barang().create().await?;
     let product = Product::factory().with_gudang(5).with_etalase(2).create().await?;
@@ -48,10 +46,7 @@ async fn gudang_and_etalase_stock_flows_update_balances_and_ledger(
     app.post("/gudang/transfers")
         .acting_as(&gudang)
         .from("/gudang")
-        .form([
-            ("product_id", product.id.to_string().as_str()),
-            ("quantity", "99"),
-        ])
+        .form([("product_id", product.id.to_string().as_str()), ("quantity", "99")])
         .await
         .assert_redirect_back_with_errors(&["quantity"]);
 
@@ -73,10 +68,7 @@ async fn gudang_and_etalase_stock_flows_update_balances_and_ledger(
     app.post("/etalase/adjustments")
         .acting_as(&penata)
         .from("/etalase")
-        .form([
-            ("product_id", product.id.to_string().as_str()),
-            ("quantity", "20"),
-        ])
+        .form([("product_id", product.id.to_string().as_str()), ("quantity", "20")])
         .await
         .assert_redirect_back_with_errors(&["quantity"]);
 
@@ -111,6 +103,49 @@ async fn gudang_and_etalase_stock_flows_update_balances_and_ledger(
         .assert_view_is("stock_history.index")
         .assert_see(&product.name)
         .assert_see(&product.sku);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn inventory_rejects_zero_and_negative_quantities(app: Application) -> laravel::Result<()> {
+    let gudang = User::factory().gudang().create().await?;
+    let penata = User::factory().penata_barang().create().await?;
+    let product = Product::factory().with_gudang(10).with_etalase(5).create().await?;
+
+    for quantity in ["0", "-1"] {
+        app.post("/gudang/receipts")
+            .acting_as(&gudang)
+            .from("/gudang")
+            .form([("product_id", product.id.to_string().as_str()), ("quantity", quantity)])
+            .await
+            .assert_redirect_back_with_errors(&["quantity"]);
+
+        app.post("/gudang/transfers")
+            .acting_as(&gudang)
+            .from("/gudang")
+            .form([("product_id", product.id.to_string().as_str()), ("quantity", quantity)])
+            .await
+            .assert_redirect_back_with_errors(&["quantity"]);
+
+        app.post("/etalase/adjustments")
+            .acting_as(&penata)
+            .from("/etalase")
+            .form([("product_id", product.id.to_string().as_str()), ("quantity", quantity)])
+            .await
+            .assert_redirect_back_with_errors(&["quantity"]);
+    }
+
+    let unchanged = Product::find_or_fail(product.id).await?;
+    assert_eq!(unchanged.stock_gudang, 10);
+    assert_eq!(unchanged.stock_etalase, 5);
+    assert_eq!(
+        StockMovement::query()
+            .filter(StockMovement::product_id.eq(product.id))
+            .count()
+            .await?,
+        0
+    );
 
     Ok(())
 }
